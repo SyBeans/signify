@@ -549,12 +549,20 @@ class _TranslateScreenState extends State<TranslateScreen> {
     if (_emotionFrameCounter % _effectiveEmotionSkip != 0) return;
     _isEmotionInFlight = true;
     try {
+      // 🆕 ASPECT FIX: the sensor frame is W x H (landscape), so after rotating
+      // upright the image is H wide x W tall and y is measured in a different unit
+      // than x. Training faces came from SQUARE images (x and y on one scale), so
+      // put x and y on the same scale: multiply upright y by W/H.
+      // Everything below (crop box, landmarks, engineered features) uses this
+      // isotropic space.
+      final double aspect = image.width / image.height;
+
       final preview = <LandmarkPoint>[];
       for (final lm in faceOut) {
         if (_isFrontCamera) {
-          preview.add(LandmarkPoint(lm.y, 1.0 - lm.x, lm.z));
+          preview.add(LandmarkPoint(lm.y, (1.0 - lm.x) * aspect, lm.z));
         } else {
-          preview.add(LandmarkPoint(1.0 - lm.y, lm.x, lm.z));
+          preview.add(LandmarkPoint(1.0 - lm.y, lm.x * aspect, lm.z));
         }
       }
 
@@ -567,8 +575,10 @@ class _TranslateScreenState extends State<TranslateScreen> {
       final size = math.max(xMax - xMin, yMax - yMin) * 1.55;
       final x0 = (cx - size * 0.50).clamp(0.0, 1.0);
       final x1 = (cx + size * 0.50).clamp(0.0, 1.0);
-      final y0 = (cy - size * 0.65).clamp(0.0, 1.0);
-      final y1 = (cy + size * 0.35).clamp(0.0, 1.0);
+      // isotropic y spans 0..aspect; _extractFaceCropInBackground expects the
+      // frame's own normalised y (0..1), so divide back by aspect for the crop.
+      final y0 = (cy - size * 0.65).clamp(0.0, aspect) / aspect;
+      final y1 = (cy + size * 0.35).clamp(0.0, aspect) / aspect;
 
       final yPlane = image.planes[0];
       final raw = await compute(_extractFaceCropInBackground, {
