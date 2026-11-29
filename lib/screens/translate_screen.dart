@@ -74,7 +74,6 @@ class _TranslateScreenState extends State<TranslateScreen> {
     'Negative': ('😢', AppColors.emoNegative),
     'Surprise': ('😲', AppColors.emoSurprise),
     'Neutral': ('😐', AppColors.emoNeutral),
-    'Urgent': ('🚨', AppColors.red),
   };
 
   CameraController? _controller;
@@ -621,7 +620,6 @@ class _TranslateScreenState extends State<TranslateScreen> {
           }
         }
         String frameLabel = EmotionModelService.classNames[frameIdx];
-        if (frameTop > 0.6 && frameLabel == 'Surprise') frameLabel = 'Urgent';
         if (frameTop >= 0.40) {
           _emotionVoteBuffer.add(frameLabel);
           if (_emotionVoteBuffer.length > 8) _emotionVoteBuffer.removeAt(0);
@@ -1143,14 +1141,6 @@ class _TranslateScreenState extends State<TranslateScreen> {
                                                             .bodyLarge
                                                             ?.color ??
                                                         AppColors.textDark,
-                                                  ),
-                                                ),
-                                              if (state.currentEmotion ==
-                                                  'Urgent')
-                                                const TextSpan(
-                                                  text: '🚨',
-                                                  style: TextStyle(
-                                                    fontSize: 18,
                                                   ),
                                                 ),
                                             ],
