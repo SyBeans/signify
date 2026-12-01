@@ -168,7 +168,7 @@ class AboutScreen extends StatelessWidget {
               border: Border.all(color: AppColors.green.withOpacity(0.4)),
             ),
             child: const Text(
-              'VERSION 2.0.1',
+              'VERSION 2.0.2',
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w800,
@@ -261,6 +261,10 @@ class AboutScreen extends StatelessWidget {
             color: AppColors.textSoft,
           ),
         ),
+        const SizedBox(height: 12),
+        const Divider(height: 1),
+        const SizedBox(height: 12),
+        _kvRow('Capstone Adviser', 'Aileen F. Concon'),
       ],
     );
   }

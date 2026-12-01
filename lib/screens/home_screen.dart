@@ -315,17 +315,17 @@ class _HandLandmarkPainter extends CustomPainter {
         .map((p) => Offset(p[0] * w, p[1] * h))
         .toList(growable: false);
     final bonePaint = Paint()
-      ..color = const Color(0xFF8B5CF6).withOpacity(0.55)
+      ..color = const Color.fromARGB(255, 17, 98, 29).withOpacity(0.55)
       ..strokeWidth = 1.5
       ..strokeCap = StrokeCap.round
       ..style = PaintingStyle.stroke;
     for (final c in _connections)
       canvas.drawLine(offsets[c[0]], offsets[c[1]], bonePaint);
     final glow = Paint()
-      ..color = const Color(0xFF8B5CF6).withOpacity(0.35)
+      ..color = const Color.fromARGB(255, 17, 98, 29).withOpacity(0.35)
       ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6);
-    final jointPaint = Paint()..color = const Color(0xFFA78BFA);
-    final tipPaint = Paint()..color = const Color(0xFFC4B5FD);
+    final jointPaint = Paint()..color = const Color.fromARGB(255, 36, 177, 57);
+    final tipPaint = Paint()..color = const Color.fromARGB(255, 36, 177, 57);
     const tips = {4, 8, 12, 16, 20};
     for (int i = 0; i < offsets.length; i++) {
       final isTip = tips.contains(i);
