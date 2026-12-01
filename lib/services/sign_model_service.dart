@@ -3,6 +3,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:tflite_flutter/tflite_flutter.dart';
 
+// CPU threads for the sign model (validated in plugin_test).
+const int kSignCpuThreads = 4;
+
 class SignModelService {
   Interpreter? _interpreter;
   List<String> _labels = [];
@@ -40,12 +43,13 @@ class SignModelService {
       );
 
       final cpuOptions = InterpreterOptions();
+      if (kSignCpuThreads > 0) cpuOptions.threads = kSignCpuThreads;
       _interpreter = Interpreter.fromBuffer(
         modelData.buffer.asUint8List(),
         options: cpuOptions,
       );
       _isGpu = false;
-      debugPrint('✅ SIGN-MODEL: Loaded on CPU');
+      debugPrint('✅ SIGN-MODEL: Loaded on CPU ($kSignCpuThreads threads)');
     }
 
     _interpreter!.allocateTensors();

@@ -24,6 +24,13 @@ import '../utils/sign_mapping.dart';
 const int kUIThrottleMs = 80;
 const int kSignSkipEmotionBufferThreshold = 4;
 
+// 🆕 Ghost-hand filter + hand confidence (values validated in plugin_test)
+const double kHandDetectionConfidence = 0.45; // was 0.3
+const double kGhostMinSpan = 0.03; // min wrist→middle-MCP distance
+const double kGhostMinRatio = 0.5; // 2nd hand size vs 1st hand size
+const double kGhostMaxRatio = 2.0;
+const int kGhostConfirmFrames = 3; // callbacks in a row to confirm / drop
+
 List<double> _extractFaceCropInBackground(Map<String, dynamic> data) {
   final Uint8List bytes = data['bytes'];
   final int width = data['width'];
@@ -115,6 +122,11 @@ class _TranslateScreenState extends State<TranslateScreen> {
   int _restBlockedCount = 0;
   int _lastUIUpdateMs = 0; // 🆕 UI throttle
 
+  // 🆕 Ghost-hand filter state
+  int _secondOkStreak = 0;
+  int _secondMissStreak = 0;
+  bool _secondHandActive = false;
+
   List<MapEntry<String, double>> _topPredictions = [];
 
   Timer? _handDropTimer;
@@ -146,6 +158,13 @@ class _TranslateScreenState extends State<TranslateScreen> {
     super.initState();
     _loadModels();
     if (widget.isActive) _startCamera();
+  }
+
+  // Distance from wrist (0) to middle-finger base (9) — a rough hand size.
+  double _handSpan(List<dynamic> lm) {
+    final double dx = lm[0].x - lm[9].x;
+    final double dy = lm[0].y - lm[9].y;
+    return math.sqrt(dx * dx + dy * dy);
   }
 
   Future<void> _loadModels() async {
@@ -208,28 +227,66 @@ class _TranslateScreenState extends State<TranslateScreen> {
     _faceDetector ??= await FaceDetector.create();
     _handPlugin ??= HandLandmarkerPlugin.create(
       numHands: 2,
-      minHandDetectionConfidence: 0.3,
+      minHandDetectionConfidence: kHandDetectionConfidence,
       delegate: HandLandmarkerDelegate.gpu,
     );
 
     _handSub ??= _handPlugin!.landmarkStream.listen((hands) {
       final lms = <LandmarkPoint>[];
       if (hands.isNotEmpty) {
-        for (final lm in hands[0].landmarks) {
+        final h0 = hands[0].landmarks;
+        for (final lm in h0) {
           lms.add(LandmarkPoint(lm.x, lm.y, lm.z));
         }
+
+        bool addSecond = false;
         if (hands.length > 1) {
-          final h1Wrist = hands[0].landmarks[0];
-          final h2Wrist = hands[1].landmarks[0];
-          final dx = h1Wrist.x - h2Wrist.x;
-          final dy = h1Wrist.y - h2Wrist.y;
-          final dist = math.sqrt(dx * dx + dy * dy);
-          if (dist > 0.12) {
-            for (final lm in hands[1].landmarks) {
-              lms.add(LandmarkPoint(lm.x, lm.y, lm.z));
-            }
+          final h1 = hands[1].landmarks;
+          final double dx = h0[0].x - h1[0].x;
+          final double dy = h0[0].y - h1[0].y;
+          final double dist = math.sqrt(dx * dx + dy * dy);
+
+          final double s0 = _handSpan(h0);
+          final double s1 = _handSpan(h1);
+          final double ratio = (s0 > 0 && s1 > 0) ? s1 / s0 : 0.0;
+          final bool ok =
+              dist > 0.12 &&
+              s1 > kGhostMinSpan &&
+              ratio > kGhostMinRatio &&
+              ratio < kGhostMaxRatio;
+          if (ok) {
+            _secondOkStreak++;
+            _secondMissStreak = 0;
+          } else {
+            _secondMissStreak++;
+            _secondOkStreak = 0;
+          }
+          if (!_secondHandActive && _secondOkStreak >= kGhostConfirmFrames) {
+            _secondHandActive = true;
+          }
+          if (_secondHandActive && _secondMissStreak >= kGhostConfirmFrames) {
+            _secondHandActive = false;
+          }
+          // Once confirmed, only the basic distance check is needed, so a
+          // real second hand does not flicker out for one odd frame.
+          addSecond = _secondHandActive && dist > 0.12;
+        } else {
+          _secondMissStreak++;
+          _secondOkStreak = 0;
+          if (_secondMissStreak >= kGhostConfirmFrames) {
+            _secondHandActive = false;
           }
         }
+
+        if (addSecond) {
+          for (final lm in hands[1].landmarks) {
+            lms.add(LandmarkPoint(lm.x, lm.y, lm.z));
+          }
+        }
+      } else {
+        _secondOkStreak = 0;
+        _secondMissStreak = 0;
+        _secondHandActive = false;
       }
       _handLandmarks = lms;
     });
@@ -580,7 +637,8 @@ class _TranslateScreenState extends State<TranslateScreen> {
       final y1 = (cy + size * 0.35).clamp(0.0, aspect) / aspect;
 
       final yPlane = image.planes[0];
-      final raw = await compute(_extractFaceCropInBackground, {
+      // Crop is only 48x48 samples — cheaper inline than spawning an isolate.
+      final raw = _extractFaceCropInBackground({
         'bytes': yPlane.bytes,
         'width': image.width,
         'height': image.height,
@@ -905,15 +963,17 @@ class _TranslateScreenState extends State<TranslateScreen> {
                             if (_faceLandmarks.isNotEmpty ||
                                 _handLandmarks.isNotEmpty)
                               Positioned.fill(
-                                child: CustomPaint(
-                                  painter: LandmarkPainter(
-                                    faceLandmarks: _faceLandmarks,
-                                    handLandmarks: _handLandmarks,
-                                    previewSize:
-                                        _controller!.value.previewSize!,
-                                    isFrontCamera: _isFrontCamera,
-                                    showFullHand: _signUsesGpu,
-                                    faceIsGreen: _emotionUsesGpu,
+                                child: RepaintBoundary(
+                                  child: CustomPaint(
+                                    painter: LandmarkPainter(
+                                      faceLandmarks: _faceLandmarks,
+                                      handLandmarks: _handLandmarks,
+                                      previewSize:
+                                          _controller!.value.previewSize!,
+                                      isFrontCamera: _isFrontCamera,
+                                      showFullHand: _signUsesGpu,
+                                      faceIsGreen: _emotionUsesGpu,
+                                    ),
                                   ),
                                 ),
                               ),
