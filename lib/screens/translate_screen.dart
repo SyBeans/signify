@@ -31,6 +31,11 @@ const double kGhostMinRatio = 0.5; // 2nd hand size vs 1st hand size
 const double kGhostMaxRatio = 2.0;
 const int kGhostConfirmFrames = 3; // callbacks in a row to confirm / drop
 
+// 🆕 Back-camera hands: the sign model was trained on MIRRORED webcam video and the
+// front camera path already mirrors. Set false to go back to the old (unmirrored)
+// back-camera behaviour for comparison.
+const bool kMirrorBackCameraHands = true;
+
 List<double> _extractFaceCropInBackground(Map<String, dynamic> data) {
   final Uint8List bytes = data['bytes'];
   final int width = data['width'];
@@ -466,7 +471,7 @@ class _TranslateScreenState extends State<TranslateScreen> {
           lx = 1.0 - lm.y;
           ly = 1.0 - lm.x;
         } else {
-          lx = 1.0 - lm.y;
+          lx = kMirrorBackCameraHands ? lm.y : 1.0 - lm.y;
           ly = lm.x;
         }
         frame[base + 0] = lx;
