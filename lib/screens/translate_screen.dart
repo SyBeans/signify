@@ -25,16 +25,15 @@ const int kUIThrottleMs = 80;
 const int kSignSkipEmotionBufferThreshold = 4;
 
 // 🆕 Ghost-hand filter + hand confidence (values validated in plugin_test)
-const double kHandDetectionConfidence = 0.45; // was 0.3
+const double kHandDetectionConfidence = 0.45; //was 0.3
 const double kGhostMinSpan = 0.03; // min wrist→middle-MCP distance
 const double kGhostMinRatio = 0.5; // 2nd hand size vs 1st hand size
 const double kGhostMaxRatio = 2.0;
 const int kGhostConfirmFrames = 3; // callbacks in a row to confirm / drop
 
-// 🆕 Back-camera hands: the sign model was trained on MIRRORED webcam video and the
-// front camera path already mirrors. Set false to go back to the old (unmirrored)
-// back-camera behaviour for comparison.
-const bool kMirrorBackCameraHands = true;
+// 🆕 Back-camera hands mapping. TESTED on device: false = unmirrored
+// (lx = 1 - lm.y) is correct for the back camera; true (mirrored) breaks signs.
+const bool kMirrorBackCameraHands = false;
 
 List<double> _extractFaceCropInBackground(Map<String, dynamic> data) {
   final Uint8List bytes = data['bytes'];
