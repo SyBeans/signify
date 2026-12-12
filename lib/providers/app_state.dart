@@ -219,6 +219,13 @@ class AppState extends ChangeNotifier {
 
   void setShowEmotion(bool v) {
     showEmotion = v;
+    // 🆕 Reset live emotion when turning the emotion model off so the
+    // sentence-builder line doesn't display a stale label from the last
+    // time the model ran. History entries keep their recorded emotion.
+    if (!v) {
+      currentEmotion = 'Neutral';
+      currentEmotionConfidence = 0.0;
+    }
     saveSetting('showEmotion', v.toString());
     notifyListeners();
   }

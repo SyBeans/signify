@@ -14,7 +14,7 @@ import '../config/landmark_config.dart';
 import '../providers/app_state.dart';
 import '../services/sign_model_service.dart';
 import '../services/emotion_model_service.dart';
-import '../services/engineered_features.dart'; // 🆕 v12.3
+import '../services/engineered_features.dart';
 import '../services/tts_service.dart';
 import '../theme.dart';
 import '../widgets/landmark_painter.dart';
@@ -25,15 +25,23 @@ const int kUIThrottleMs = 80;
 const int kSignSkipEmotionBufferThreshold = 4;
 
 // 🆕 Ghost-hand filter + hand confidence (values validated in plugin_test)
-const double kHandDetectionConfidence = 0.45; // same as plugin test (was 0.30)
-const double kGhostMinSpan = 0.03; // min wrist→middle-MCP distance
-const double kGhostMinRatio = 0.5; // 2nd hand size vs 1st hand size
+const double kHandDetectionConfidence = 0.45;
+const double kGhostMinSpan = 0.03;
+const double kGhostMinRatio = 0.5;
 const double kGhostMaxRatio = 2.0;
-const int kGhostConfirmFrames = 3; // callbacks in a row to confirm / drop
+const int kGhostConfirmFrames = 3;
 
 // 🆕 Back-camera hands mapping. TESTED on device: false = unmirrored
 // (lx = 1 - lm.y) is correct for the back camera; true (mirrored) breaks signs.
 const bool kMirrorBackCameraHands = false;
+
+// 🆕 Move-closer warning: hand x-span below this shows the banner.
+const double kMinHandSpan = 0.12;
+
+// 🖐️ Hand dots on screen: FPS < kFullHandMinFps → 6 points
+// (wrist + fingertips). FPS ≥ kFullHandMinFps → all 21 points.
+// _fps is refreshed once per second.
+const double kFullHandMinFps = 15.0;
 
 List<double> _extractFaceCropInBackground(Map<String, dynamic> data) {
   final Uint8List bytes = data['bytes'];
@@ -124,12 +132,24 @@ class _TranslateScreenState extends State<TranslateScreen> {
   bool _signUsesGpu = false;
   bool _emotionUsesGpu = false;
   int _restBlockedCount = 0;
-  int _lastUIUpdateMs = 0; // 🆕 UI throttle
+  int _lastUIUpdateMs = 0;
 
   // 🆕 Ghost-hand filter state
   int _secondOkStreak = 0;
   int _secondMissStreak = 0;
   bool _secondHandActive = false;
+
+  // 🆕 Move-closer warning (set in _handSub listener, read by build)
+  double _lastHandSpan = 0.0;
+  bool _handTooSmall = false;
+
+  // 🆕 Tap-to-focus state
+  final GlobalKey _cameraStackKey = GlobalKey();
+  Offset? _focusRing;
+  int _focusRingStamp = 0;
+  bool _focusLocked = false;
+  String _focusStatus = 'auto';
+  int _focusSeq = 0;
 
   List<MapEntry<String, double>> _topPredictions = [];
 
@@ -148,12 +168,14 @@ class _TranslateScreenState extends State<TranslateScreen> {
   bool get _cameraReady =>
       _controller != null && _controller!.value.isInitialized;
 
+  // 🆕 FPS-based hand dot count: <15 FPS = 6 dots, ≥15 FPS = 21 dots.
+  bool get _showFullHandPts => _fps >= kFullHandMinFps;
+
   int get _rawFrameSkipMod => _resIndex == 2 ? 2 : 1;
   bool get _alternateMediaPipe => true;
   int get _effectiveEmotionSkip =>
       _resIndex == 0 ? 5 : (_resIndex == 1 ? 6 : 8);
 
-  // 🆕 Skip emotion while actively signing (FPS backport)
   bool get _isActivelySigning =>
       _signBuffer.length >= kSignSkipEmotionBufferThreshold;
 
@@ -228,6 +250,12 @@ class _TranslateScreenState extends State<TranslateScreen> {
     } catch (e) {
       return;
     }
+
+    // 🆕 Reset focus on (re)open
+    _focusLocked = false;
+    _focusStatus = 'auto';
+    _focusRing = null;
+
     _faceDetector ??= await FaceDetector.create();
     _handPlugin ??= HandLandmarkerPlugin.create(
       numHands: 2,
@@ -271,8 +299,6 @@ class _TranslateScreenState extends State<TranslateScreen> {
           if (_secondHandActive && _secondMissStreak >= kGhostConfirmFrames) {
             _secondHandActive = false;
           }
-          // Once confirmed, only the basic distance check is needed, so a
-          // real second hand does not flicker out for one odd frame.
           addSecond = _secondHandActive && dist > 0.12;
         } else {
           _secondMissStreak++;
@@ -293,6 +319,20 @@ class _TranslateScreenState extends State<TranslateScreen> {
         _secondHandActive = false;
       }
       _handLandmarks = lms;
+
+      // 🆕 Move-closer warning: hand x-span of hand 0 (raw sensor coords,
+      // same check plugin_test uses).
+      if (lms.length >= 21) {
+        final xs = lms.map((l) => l.x).toList();
+        final span =
+            xs.reduce((a, b) => a > b ? a : b) -
+            xs.reduce((a, b) => a < b ? a : b);
+        _lastHandSpan = span;
+        _handTooSmall = span < kMinHandSpan;
+      } else {
+        _lastHandSpan = 0;
+        _handTooSmall = false;
+      }
     });
 
     if (mounted) setState(() => _isSwitching = false);
@@ -320,8 +360,15 @@ class _TranslateScreenState extends State<TranslateScreen> {
     _isProcessing = true;
     try {
       _processFrameCounter++;
-      final bool isHandFrame = (_processFrameCounter % 2 == 0);
-      final bool isFaceFrame = (_processFrameCounter % 2 == 1);
+
+      // 🆕 Read once per frame. Emotion OFF = no face detection, no emotion
+      // model, no alternating frames — every frame goes to the hand pipeline,
+      // which roughly doubles hand FPS (matches plugin_test's _emotionOn).
+      final bool emotionEnabled = context.read<AppState>().showEmotion;
+      final bool isHandFrame =
+          !emotionEnabled || (_processFrameCounter % 2 == 0);
+      final bool isFaceFrame =
+          emotionEnabled && (_processFrameCounter % 2 == 1);
 
       if (isHandFrame) {
         try {
@@ -364,18 +411,28 @@ class _TranslateScreenState extends State<TranslateScreen> {
         _lastFpsTime = now;
       }
 
+      // 🆕 Drop stale emotion votes when emotion turns OFF, so re-enabling
+      // starts the smoothing window clean (no old votes win).
+      if (!emotionEnabled && _emotionVoteBuffer.isNotEmpty) {
+        _emotionVoteBuffer.clear();
+      }
+
       // 🆕 UI throttle — max ~12.5 setState/sec (FPS backport)
       if (mounted && (now - _lastUIUpdateMs) >= kUIThrottleMs) {
         _lastUIUpdateMs = now;
         setState(() {
           if (isFaceFrame) _faceLandmarks = faceOut;
+          // 🆕 Emotion OFF — clear stale face landmarks so the painter
+          // doesn't draw ghost dots from the last face frame.
+          if (!emotionEnabled && _faceLandmarks.isNotEmpty) {
+            _faceLandmarks = [];
+          }
           _handLandmarks = List.from(_handLandmarks);
         });
       }
 
       if (_modelsReady) {
         if (isHandFrame) _updateSignStream(image, faceOut);
-        // 🆕 Skip emotion while actively signing (FPS backport)
         if (isFaceFrame && !_isActivelySigning) {
           _updateEmotion(image, faceOut);
         }
@@ -508,11 +565,6 @@ class _TranslateScreenState extends State<TranslateScreen> {
     final tMax = _signBuffer.last.key;
     if (tMax <= tMin) return;
 
-    // 🆕 Linear interpolation in time (was nearest-frame). At ~12 fps a sign has
-    // few real frames, and nearest-frame repeats them, which makes the motion
-    // features step-like. Interpolating gives the smooth motion training saw.
-    // A hand slot that is missing (all zeros) in either neighbour frame is NOT
-    // blended (that would drag landmarks toward 0); the nearer frame is used.
     bool slotEmpty(List<double> f, int h) {
       for (int k = h * 63; k < h * 63 + 63; k++) {
         if (f[k] != 0.0) return false;
@@ -641,12 +693,6 @@ class _TranslateScreenState extends State<TranslateScreen> {
     if (_emotionFrameCounter % _effectiveEmotionSkip != 0) return;
     _isEmotionInFlight = true;
     try {
-      // 🆕 ASPECT FIX: the sensor frame is W x H (landscape), so after rotating
-      // upright the image is H wide x W tall and y is measured in a different unit
-      // than x. Training faces came from SQUARE images (x and y on one scale), so
-      // put x and y on the same scale: multiply upright y by W/H.
-      // Everything below (crop box, landmarks, engineered features) uses this
-      // isotropic space.
       final double aspect = image.width / image.height;
 
       final preview = <LandmarkPoint>[];
@@ -667,13 +713,10 @@ class _TranslateScreenState extends State<TranslateScreen> {
       final size = math.max(xMax - xMin, yMax - yMin) * 1.55;
       final x0 = (cx - size * 0.50).clamp(0.0, 1.0);
       final x1 = (cx + size * 0.50).clamp(0.0, 1.0);
-      // isotropic y spans 0..aspect; _extractFaceCropInBackground expects the
-      // frame's own normalised y (0..1), so divide back by aspect for the crop.
       final y0 = (cy - size * 0.65).clamp(0.0, aspect) / aspect;
       final y1 = (cy + size * 0.35).clamp(0.0, aspect) / aspect;
 
       final yPlane = image.planes[0];
-      // Crop is only 48x48 samples — cheaper inline than spawning an isolate.
       final raw = _extractFaceCropInBackground({
         'bytes': yPlane.bytes,
         'width': image.width,
@@ -693,16 +736,11 @@ class _TranslateScreenState extends State<TranslateScreen> {
         lmVec.add(lm.y);
       }
 
-      // 🆕 v12.3: compute 26 engineered features
       final engineered = engineeredFeatures(lmVec);
 
-      // 🆕 v12.3: 3-input predict
       final result = _emotionService.predict(raw, lmVec, engineered);
       if (result != null) {
         final (_, _, rawProbs) = result;
-
-        // v12.3: raw softmax — no post-softmax re-weighting.
-        // Class weights {1.0, 1.45, 1.05, 1.0} applied at TRAIN time only.
         final weighted = rawProbs;
 
         int frameIdx = 0;
@@ -720,8 +758,9 @@ class _TranslateScreenState extends State<TranslateScreen> {
         }
         if (_emotionVoteBuffer.isNotEmpty) {
           final counts = <String, int>{};
-          for (final lbl in _emotionVoteBuffer)
+          for (final lbl in _emotionVoteBuffer) {
             counts[lbl] = (counts[lbl] ?? 0) + 1;
+          }
           final winner = counts.entries.reduce(
             (a, b) => a.value >= b.value ? a : b,
           );
@@ -732,6 +771,89 @@ class _TranslateScreenState extends State<TranslateScreen> {
       }
     } finally {
       _isEmotionInFlight = false;
+    }
+  }
+
+  // ════════════════════════════════════════════════════════════════
+  // 🆕 TAP-TO-FOCUS (ported 1:1 from plugin_test)
+  //   tap  = focus + lock on that point
+  //   hold = unlock back to auto
+  // ════════════════════════════════════════════════════════════════
+  void _showFocusRing(Offset globalPos) {
+    final box =
+        _cameraStackKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null) return;
+    final stamp = DateTime.now().millisecondsSinceEpoch;
+    setState(() {
+      _focusRing = box.globalToLocal(globalPos);
+      _focusRingStamp = stamp;
+    });
+    Future.delayed(const Duration(milliseconds: 1500), () {
+      if (mounted && _focusRingStamp == stamp && !_focusLocked) {
+        setState(() => _focusRing = null);
+      }
+    });
+  }
+
+  Future<void> _resetFocus() async {
+    final c = _controller;
+    if (c == null || !c.value.isInitialized) return;
+    _focusSeq++; // cancel any pending lock
+    try {
+      await c.setFocusMode(FocusMode.auto);
+      await c.setExposureMode(ExposureMode.auto);
+      await c.setFocusPoint(null);
+      await c.setExposurePoint(null);
+      if (mounted) {
+        setState(() {
+          _focusLocked = false;
+          _focusStatus = 'auto';
+          _focusRing = null;
+        });
+      }
+    } catch (e) {
+      debugPrint('⚠️ FOCUS reset failed: $e');
+    }
+  }
+
+  Future<void> _tapFocus(Offset norm, Offset globalPos) async {
+    final c = _controller;
+    if (c == null || !c.value.isInitialized || _isSwitching) return;
+    final seq = ++_focusSeq;
+    _showFocusRing(globalPos);
+    try {
+      await c.setFocusMode(FocusMode.auto);
+      await c.setExposureMode(ExposureMode.auto);
+      await c.setFocusPoint(norm);
+      await c.setExposurePoint(norm);
+      if (mounted) {
+        setState(() {
+          _focusLocked = false;
+          _focusStatus = 'focusing…';
+        });
+      }
+      await Future.delayed(const Duration(milliseconds: 900));
+      if (!mounted || seq != _focusSeq) return;
+      await c.setFocusMode(FocusMode.locked);
+      await c.setExposureMode(ExposureMode.locked);
+      debugPrint(
+        '🎯 FOCUS LOCKED at '
+        '(${norm.dx.toStringAsFixed(2)}, ${norm.dy.toStringAsFixed(2)})',
+      );
+      if (mounted && seq == _focusSeq) {
+        setState(() {
+          _focusLocked = true;
+          _focusStatus = 'locked';
+        });
+      }
+    } catch (e) {
+      debugPrint('⚠️ FOCUS not supported on this camera: $e');
+      if (mounted && seq == _focusSeq) {
+        setState(() {
+          _focusLocked = false;
+          _focusStatus = 'not supported';
+        });
+      }
     }
   }
 
@@ -881,6 +1003,16 @@ class _TranslateScreenState extends State<TranslateScreen> {
                     ),
                   ),
                   const SizedBox(width: 6),
+                  // 🆕 Focus status chip. 🔒 = locked (tap to unlock).
+                  // 🎯 = auto (passive).
+                  _miniIconChip(
+                    onTap: _focusLocked ? _resetFocus : null,
+                    child: Text(
+                      _focusLocked ? '🔒' : '🎯',
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
                   PopupMenuButton<String>(
                     onSelected: (v) {
                       if (v == 'low') _applyResolution(0);
@@ -986,29 +1118,106 @@ class _TranslateScreenState extends State<TranslateScreen> {
                   borderRadius: BorderRadius.circular(16),
                   child: _cameraReady
                       ? Stack(
+                          key: _cameraStackKey,
                           fit: StackFit.expand,
                           children: [
+                            // 🆕 Tap-to-focus wrapper (tap = focus + lock,
+                            // long-press = unlock back to auto)
                             FittedBox(
                               fit: BoxFit.cover,
                               child: SizedBox(
                                 width: _controller!.value.previewSize!.height,
                                 height: _controller!.value.previewSize!.width,
-                                child: CameraPreview(_controller!),
+                                child: GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  onTapUp: (d) => _tapFocus(
+                                    Offset(
+                                      (d.localPosition.dx /
+                                              _controller!
+                                                  .value
+                                                  .previewSize!
+                                                  .height)
+                                          .clamp(0.0, 1.0),
+                                      (d.localPosition.dy /
+                                              _controller!
+                                                  .value
+                                                  .previewSize!
+                                                  .width)
+                                          .clamp(0.0, 1.0),
+                                    ),
+                                    d.globalPosition,
+                                  ),
+                                  onLongPressStart: (d) => _resetFocus(),
+                                  child: CameraPreview(_controller!),
+                                ),
                               ),
                             ),
                             if (_faceLandmarks.isNotEmpty ||
                                 _handLandmarks.isNotEmpty)
                               Positioned.fill(
-                                child: RepaintBoundary(
-                                  child: CustomPaint(
-                                    painter: LandmarkPainter(
-                                      faceLandmarks: _faceLandmarks,
-                                      handLandmarks: _handLandmarks,
-                                      previewSize:
-                                          _controller!.value.previewSize!,
-                                      isFrontCamera: _isFrontCamera,
-                                      showFullHand: _signUsesGpu,
-                                      faceIsGreen: _emotionUsesGpu,
+                                child: IgnorePointer(
+                                  child: RepaintBoundary(
+                                    child: CustomPaint(
+                                      painter: LandmarkPainter(
+                                        faceLandmarks: _faceLandmarks,
+                                        handLandmarks: _handLandmarks,
+                                        previewSize:
+                                            _controller!.value.previewSize!,
+                                        isFrontCamera: _isFrontCamera,
+                                        // 🆕 FPS-based: ≥15 = 21 pts, <15 = 6 pts
+                                        showFullHand: _showFullHandPts,
+                                        faceIsGreen: _emotionUsesGpu,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            // 🆕 Focus ring
+                            if (_focusRing != null)
+                              Positioned(
+                                left: _focusRing!.dx - 30,
+                                top: _focusRing!.dy - 30,
+                                child: IgnorePointer(
+                                  child: Container(
+                                    width: 60,
+                                    height: 60,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: _focusLocked
+                                            ? Colors.orangeAccent
+                                            : Colors.yellowAccent,
+                                        width: 2.5,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            // 🆕 Move-closer warning
+                            if (_handTooSmall && _lastHandSpan > 0)
+                              Positioned(
+                                bottom: 40,
+                                left: 0,
+                                right: 0,
+                                child: IgnorePointer(
+                                  child: Center(
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 16,
+                                        vertical: 8,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: Colors.orange.withOpacity(0.85),
+                                        borderRadius: BorderRadius.circular(20),
+                                      ),
+                                      child: const Text(
+                                        '✋ Move closer to camera',
+                                        style: TextStyle(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 13,
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -1426,12 +1635,11 @@ class _TranslateScreenState extends State<TranslateScreen> {
     child: child,
   );
 
-  Widget _miniIconChip({required Widget child, required VoidCallback onTap}) =>
-      InkWell(
-        onTap: _isSwitching ? null : onTap,
-        borderRadius: BorderRadius.circular(20),
-        child: _miniChip(child: child),
-      );
+  Widget _miniIconChip({required Widget child, VoidCallback? onTap}) => InkWell(
+    onTap: _isSwitching ? null : onTap,
+    borderRadius: BorderRadius.circular(20),
+    child: _miniChip(child: child),
+  );
 
   Widget _detectChip(String label, bool active) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
