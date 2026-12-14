@@ -204,7 +204,7 @@ class AboutScreen extends StatelessWidget {
   Widget _modelsBody() {
     return Column(
       children: [
-        _kvRow('Sign Recognition', 'v6 · FSL-105 + Team + REST · 97.62%'),
+        _kvRow('Sign Recognition', 'v6 · FSL-105 + Team + REST · 98.57%'),
         const Divider(height: 20),
         _kvRow('Emotion Recognition', 'v12.5 · 4-class · 80.60%'),
         const Divider(height: 20),
