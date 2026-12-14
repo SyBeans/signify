@@ -41,7 +41,8 @@ const double kMinHandSpan = 0.12;
 // 🖐️ Hand dots on screen: FPS < kFullHandMinFps → 6 points
 // (wrist + fingertips). FPS ≥ kFullHandMinFps → all 21 points.
 // _fps is refreshed once per second.
-const double kFullHandMinFps = 15.0;
+// 🆕 Changed 15.0 → 20.0 to stop the painter seesaw on the TECNO.
+const double kFullHandMinFps = 20.0;
 
 List<double> _extractFaceCropInBackground(Map<String, dynamic> data) {
   final Uint8List bytes = data['bytes'];
@@ -168,7 +169,7 @@ class _TranslateScreenState extends State<TranslateScreen> {
   bool get _cameraReady =>
       _controller != null && _controller!.value.isInitialized;
 
-  // 🆕 FPS-based hand dot count: <15 FPS = 6 dots, ≥15 FPS = 21 dots.
+  // 🆕 FPS-based hand dot count: <20 FPS = 6 dots, ≥20 FPS = 21 dots.
   bool get _showFullHandPts => _fps >= kFullHandMinFps;
 
   int get _rawFrameSkipMod => _resIndex == 2 ? 2 : 1;
@@ -361,9 +362,6 @@ class _TranslateScreenState extends State<TranslateScreen> {
     try {
       _processFrameCounter++;
 
-      // 🆕 Read once per frame. Emotion OFF = no face detection, no emotion
-      // model, no alternating frames — every frame goes to the hand pipeline,
-      // which roughly doubles hand FPS (matches plugin_test's _emotionOn).
       final bool emotionEnabled = context.read<AppState>().showEmotion;
       final bool isHandFrame =
           !emotionEnabled || (_processFrameCounter % 2 == 0);
@@ -411,19 +409,14 @@ class _TranslateScreenState extends State<TranslateScreen> {
         _lastFpsTime = now;
       }
 
-      // 🆕 Drop stale emotion votes when emotion turns OFF, so re-enabling
-      // starts the smoothing window clean (no old votes win).
       if (!emotionEnabled && _emotionVoteBuffer.isNotEmpty) {
         _emotionVoteBuffer.clear();
       }
 
-      // 🆕 UI throttle — max ~12.5 setState/sec (FPS backport)
       if (mounted && (now - _lastUIUpdateMs) >= kUIThrottleMs) {
         _lastUIUpdateMs = now;
         setState(() {
           if (isFaceFrame) _faceLandmarks = faceOut;
-          // 🆕 Emotion OFF — clear stale face landmarks so the painter
-          // doesn't draw ghost dots from the last face frame.
           if (!emotionEnabled && _faceLandmarks.isNotEmpty) {
             _faceLandmarks = [];
           }
@@ -656,22 +649,21 @@ class _TranslateScreenState extends State<TranslateScreen> {
           }
 
           final state = context.read<AppState>();
+          // 🆕 Compare against the RAW label for the duplicate check, but
+          // store the humanized display version in the sentence builder.
+          final rawLabel = winner.key;
+          final displayEn = displayEnglish(rawLabel);
+          final displayFil = displayFilipino(rawLabel);
           if (state.sentence.isEmpty ||
-              state.sentence.last['en'] != winner.key) {
-            final englishWord = winner.key;
-            final filipinoWord = getFilipino(englishWord);
-            state.addToSentence(
-              englishWord,
-              filipinoWord,
-              state.currentEmotion,
-            );
-            state.setSignState(englishWord, conf);
+              state.sentence.last['en'] != displayEn) {
+            state.addToSentence(displayEn, displayFil, state.currentEmotion);
+            state.setSignState(displayEn, conf);
             _signVoteBuffer.clear();
             _signCooldownUntil = DateTime.now().millisecondsSinceEpoch + 1000;
             if (state.autoSpeak) {
               final textToSpeak = state.speechLanguage == 'fil'
-                  ? filipinoWord
-                  : englishWord;
+                  ? displayFil
+                  : displayEn;
               TtsService.speak(
                 textToSpeak,
                 lang: state.speechLanguage,
@@ -774,11 +766,6 @@ class _TranslateScreenState extends State<TranslateScreen> {
     }
   }
 
-  // ════════════════════════════════════════════════════════════════
-  // 🆕 TAP-TO-FOCUS (ported 1:1 from plugin_test)
-  //   tap  = focus + lock on that point
-  //   hold = unlock back to auto
-  // ════════════════════════════════════════════════════════════════
   void _showFocusRing(Offset globalPos) {
     final box =
         _cameraStackKey.currentContext?.findRenderObject() as RenderBox?;
@@ -798,7 +785,7 @@ class _TranslateScreenState extends State<TranslateScreen> {
   Future<void> _resetFocus() async {
     final c = _controller;
     if (c == null || !c.value.isInitialized) return;
-    _focusSeq++; // cancel any pending lock
+    _focusSeq++;
     try {
       await c.setFocusMode(FocusMode.auto);
       await c.setExposureMode(ExposureMode.auto);
@@ -1003,8 +990,6 @@ class _TranslateScreenState extends State<TranslateScreen> {
                     ),
                   ),
                   const SizedBox(width: 6),
-                  // 🆕 Focus status chip. 🔒 = locked (tap to unlock).
-                  // 🎯 = auto (passive).
                   _miniIconChip(
                     onTap: _focusLocked ? _resetFocus : null,
                     child: Text(
@@ -1121,8 +1106,6 @@ class _TranslateScreenState extends State<TranslateScreen> {
                           key: _cameraStackKey,
                           fit: StackFit.expand,
                           children: [
-                            // 🆕 Tap-to-focus wrapper (tap = focus + lock,
-                            // long-press = unlock back to auto)
                             FittedBox(
                               fit: BoxFit.cover,
                               child: SizedBox(
@@ -1164,7 +1147,6 @@ class _TranslateScreenState extends State<TranslateScreen> {
                                         previewSize:
                                             _controller!.value.previewSize!,
                                         isFrontCamera: _isFrontCamera,
-                                        // 🆕 FPS-based: ≥15 = 21 pts, <15 = 6 pts
                                         showFullHand: _showFullHandPts,
                                         faceIsGreen: _emotionUsesGpu,
                                       ),
@@ -1172,7 +1154,6 @@ class _TranslateScreenState extends State<TranslateScreen> {
                                   ),
                                 ),
                               ),
-                            // 🆕 Focus ring
                             if (_focusRing != null)
                               Positioned(
                                 left: _focusRing!.dx - 30,
@@ -1193,7 +1174,6 @@ class _TranslateScreenState extends State<TranslateScreen> {
                                   ),
                                 ),
                               ),
-                            // 🆕 Move-closer warning
                             if (_handTooSmall && _lastHandSpan > 0)
                               Positioned(
                                 bottom: 40,
@@ -1248,20 +1228,20 @@ class _TranslateScreenState extends State<TranslateScreen> {
                 children: [
                   if (_topPredictions.isNotEmpty) ...[
                     _predChip(
-                      _topPredictions[0].key,
+                      displayEnglish(_topPredictions[0].key),
                       (_topPredictions[0].value * 100).toInt(),
                       primary: true,
                     ),
                     const SizedBox(width: 8),
                     if (_topPredictions.length > 1)
                       _predChip(
-                        _topPredictions[1].key,
+                        displayEnglish(_topPredictions[1].key),
                         (_topPredictions[1].value * 100).toInt(),
                       ),
                     const SizedBox(width: 8),
                     if (_topPredictions.length > 2)
                       _predChip(
-                        _topPredictions[2].key,
+                        displayEnglish(_topPredictions[2].key),
                         (_topPredictions[2].value * 100).toInt(),
                       ),
                   ] else ...[
