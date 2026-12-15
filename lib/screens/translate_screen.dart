@@ -40,8 +40,6 @@ const double kMinHandSpan = 0.12;
 
 // 🖐️ Hand dots on screen: FPS < kFullHandMinFps → 6 points
 // (wrist + fingertips). FPS ≥ kFullHandMinFps → all 21 points.
-// _fps is refreshed once per second.
-// 🆕 Changed 15.0 → 20.0 to stop the painter seesaw on the TECNO.
 const double kFullHandMinFps = 20.0;
 
 List<double> _extractFaceCropInBackground(Map<String, dynamic> data) {
@@ -144,13 +142,10 @@ class _TranslateScreenState extends State<TranslateScreen> {
   double _lastHandSpan = 0.0;
   bool _handTooSmall = false;
 
-  // 🆕 Tap-to-focus state
-  final GlobalKey _cameraStackKey = GlobalKey();
-  Offset? _focusRing;
-  int _focusRingStamp = 0;
-  bool _focusLocked = false;
-  String _focusStatus = 'auto';
-  int _focusSeq = 0;
+  // 🆕 Brightness of the last 48×48 face crop (mean luminance 0..1).
+  // 0.3–0.7 = good light, <0.3 = too dark (emotion unreliable),
+  // >0.7 = overexposed. Shown in the detect-chips row (last chip).
+  double _lastBrightness = 0.0;
 
   List<MapEntry<String, double>> _topPredictions = [];
 
@@ -252,11 +247,6 @@ class _TranslateScreenState extends State<TranslateScreen> {
       return;
     }
 
-    // 🆕 Reset focus on (re)open
-    _focusLocked = false;
-    _focusStatus = 'auto';
-    _focusRing = null;
-
     _faceDetector ??= await FaceDetector.create();
     _handPlugin ??= HandLandmarkerPlugin.create(
       numHands: 2,
@@ -321,8 +311,7 @@ class _TranslateScreenState extends State<TranslateScreen> {
       }
       _handLandmarks = lms;
 
-      // 🆕 Move-closer warning: hand x-span of hand 0 (raw sensor coords,
-      // same check plugin_test uses).
+      // 🆕 Move-closer warning: hand x-span of hand 0 (raw sensor coords).
       if (lms.length >= 21) {
         final xs = lms.map((l) => l.x).toList();
         final span =
@@ -722,6 +711,14 @@ class _TranslateScreenState extends State<TranslateScreen> {
         'isFrontCamera': _isFrontCamera,
       });
 
+      // 🆕 Brightness = mean luminance of the 48×48 face crop (0..1).
+      // Computed here while we already have the crop; 2304 adds/sec — free.
+      double rawMean = 0.0;
+      for (final v in raw) {
+        rawMean += v;
+      }
+      rawMean /= raw.length;
+
       final lmVec = <double>[];
       for (final lm in preview) {
         lmVec.add(lm.x);
@@ -760,87 +757,13 @@ class _TranslateScreenState extends State<TranslateScreen> {
             context.read<AppState>().setEmotion(winner.key, frameTop);
           }
         }
+        // 🆕 Store brightness for the ☀️ chip in build()
+        if (mounted) {
+          setState(() => _lastBrightness = rawMean);
+        }
       }
     } finally {
       _isEmotionInFlight = false;
-    }
-  }
-
-  void _showFocusRing(Offset globalPos) {
-    final box =
-        _cameraStackKey.currentContext?.findRenderObject() as RenderBox?;
-    if (box == null) return;
-    final stamp = DateTime.now().millisecondsSinceEpoch;
-    setState(() {
-      _focusRing = box.globalToLocal(globalPos);
-      _focusRingStamp = stamp;
-    });
-    Future.delayed(const Duration(milliseconds: 1500), () {
-      if (mounted && _focusRingStamp == stamp && !_focusLocked) {
-        setState(() => _focusRing = null);
-      }
-    });
-  }
-
-  Future<void> _resetFocus() async {
-    final c = _controller;
-    if (c == null || !c.value.isInitialized) return;
-    _focusSeq++;
-    try {
-      await c.setFocusMode(FocusMode.auto);
-      await c.setExposureMode(ExposureMode.auto);
-      await c.setFocusPoint(null);
-      await c.setExposurePoint(null);
-      if (mounted) {
-        setState(() {
-          _focusLocked = false;
-          _focusStatus = 'auto';
-          _focusRing = null;
-        });
-      }
-    } catch (e) {
-      debugPrint('⚠️ FOCUS reset failed: $e');
-    }
-  }
-
-  Future<void> _tapFocus(Offset norm, Offset globalPos) async {
-    final c = _controller;
-    if (c == null || !c.value.isInitialized || _isSwitching) return;
-    final seq = ++_focusSeq;
-    _showFocusRing(globalPos);
-    try {
-      await c.setFocusMode(FocusMode.auto);
-      await c.setExposureMode(ExposureMode.auto);
-      await c.setFocusPoint(norm);
-      await c.setExposurePoint(norm);
-      if (mounted) {
-        setState(() {
-          _focusLocked = false;
-          _focusStatus = 'focusing…';
-        });
-      }
-      await Future.delayed(const Duration(milliseconds: 900));
-      if (!mounted || seq != _focusSeq) return;
-      await c.setFocusMode(FocusMode.locked);
-      await c.setExposureMode(ExposureMode.locked);
-      debugPrint(
-        '🎯 FOCUS LOCKED at '
-        '(${norm.dx.toStringAsFixed(2)}, ${norm.dy.toStringAsFixed(2)})',
-      );
-      if (mounted && seq == _focusSeq) {
-        setState(() {
-          _focusLocked = true;
-          _focusStatus = 'locked';
-        });
-      }
-    } catch (e) {
-      debugPrint('⚠️ FOCUS not supported on this camera: $e');
-      if (mounted && seq == _focusSeq) {
-        setState(() {
-          _focusLocked = false;
-          _focusStatus = 'not supported';
-        });
-      }
     }
   }
 
@@ -850,6 +773,11 @@ class _TranslateScreenState extends State<TranslateScreen> {
       _isSwitching = true;
       _frameCounter = 0;
       _processFrameCounter = 0;
+      // 🆕 Reset emotion smoothing so the new camera starts clean
+      // (no stale votes from the previous camera winning the first window).
+      _emotionVoteBuffer.clear();
+      _emotionFrameCounter = 0;
+      _lastBrightness = 0.0;
     });
     try {
       await _controller?.stopImageStream();
@@ -990,14 +918,6 @@ class _TranslateScreenState extends State<TranslateScreen> {
                     ),
                   ),
                   const SizedBox(width: 6),
-                  _miniIconChip(
-                    onTap: _focusLocked ? _resetFocus : null,
-                    child: Text(
-                      _focusLocked ? '🔒' : '🎯',
-                      style: const TextStyle(fontSize: 12),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
                   PopupMenuButton<String>(
                     onSelected: (v) {
                       if (v == 'low') _applyResolution(0);
@@ -1085,6 +1005,50 @@ class _TranslateScreenState extends State<TranslateScreen> {
                           ],
                         ),
                       ),
+                    // 🆕 Brightness chip — LAST in the row.
+                    // Hidden until the first emotion frame computes it.
+                    if (_lastBrightness > 0)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withOpacity(0.08),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              _lastBrightness < 0.3
+                                  ? '🌙'
+                                  : _lastBrightness > 0.7
+                                  ? '☀️☀️'
+                                  : '☀️',
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              _lastBrightness < 0.3
+                                  ? 'DARK'
+                                  : _lastBrightness > 0.7
+                                  ? 'BRIGHT'
+                                  : 'OK',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.6,
+                                color:
+                                    (_lastBrightness < 0.3 ||
+                                        _lastBrightness > 0.7)
+                                    ? AppColors.orange
+                                    : AppColors.green,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -1103,7 +1067,6 @@ class _TranslateScreenState extends State<TranslateScreen> {
                   borderRadius: BorderRadius.circular(16),
                   child: _cameraReady
                       ? Stack(
-                          key: _cameraStackKey,
                           fit: StackFit.expand,
                           children: [
                             FittedBox(
@@ -1111,28 +1074,7 @@ class _TranslateScreenState extends State<TranslateScreen> {
                               child: SizedBox(
                                 width: _controller!.value.previewSize!.height,
                                 height: _controller!.value.previewSize!.width,
-                                child: GestureDetector(
-                                  behavior: HitTestBehavior.opaque,
-                                  onTapUp: (d) => _tapFocus(
-                                    Offset(
-                                      (d.localPosition.dx /
-                                              _controller!
-                                                  .value
-                                                  .previewSize!
-                                                  .height)
-                                          .clamp(0.0, 1.0),
-                                      (d.localPosition.dy /
-                                              _controller!
-                                                  .value
-                                                  .previewSize!
-                                                  .width)
-                                          .clamp(0.0, 1.0),
-                                    ),
-                                    d.globalPosition,
-                                  ),
-                                  onLongPressStart: (d) => _resetFocus(),
-                                  child: CameraPreview(_controller!),
-                                ),
+                                child: CameraPreview(_controller!),
                               ),
                             ),
                             if (_faceLandmarks.isNotEmpty ||
@@ -1149,26 +1091,6 @@ class _TranslateScreenState extends State<TranslateScreen> {
                                         isFrontCamera: _isFrontCamera,
                                         showFullHand: _showFullHandPts,
                                         faceIsGreen: _emotionUsesGpu,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            if (_focusRing != null)
-                              Positioned(
-                                left: _focusRing!.dx - 30,
-                                top: _focusRing!.dy - 30,
-                                child: IgnorePointer(
-                                  child: Container(
-                                    width: 60,
-                                    height: 60,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      border: Border.all(
-                                        color: _focusLocked
-                                            ? Colors.orangeAccent
-                                            : Colors.yellowAccent,
-                                        width: 2.5,
                                       ),
                                     ),
                                   ),
