@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:flutter_sms/flutter_sms.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
 import '../providers/app_state.dart';
 import '../services/tts_service.dart';
@@ -125,6 +126,21 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
       _isSending = true;
       _gpsStatus = 'Waiting...';
     });
+
+    // 0. Ask for the SMS permission first (needed for direct sending)
+    final smsStatus = await Permission.sms.request();
+    if (!smsStatus.isGranted) {
+      if (mounted) {
+        setState(() => _isSending = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('❌ SMS permission is required to send alerts'),
+            backgroundColor: AppColors.red,
+          ),
+        );
+      }
+      return;
+    }
 
     // 1. Get GPS Location (if enabled)
     Position? position;
