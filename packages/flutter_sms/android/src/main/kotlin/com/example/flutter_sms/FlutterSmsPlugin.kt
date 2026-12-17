@@ -81,7 +81,12 @@ class FlutterSmsPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
                     try {
                         val smsManager = SmsManager.getDefault()
                         for (recipient in recipients) {
-                            smsManager.sendTextMessage(recipient, null, message, null, null)
+                            val parts = smsManager.divideMessage(message)
+                           if (parts.size > 1) {
+                               smsManager.sendMultipartTextMessage(recipient, null, parts, null, null)
+                           } else {
+                               smsManager.sendTextMessage(recipient, null, message, null, null)
+                           }
                         }
                         result.success("SMS Sent!")
                     } catch (e: Exception) {

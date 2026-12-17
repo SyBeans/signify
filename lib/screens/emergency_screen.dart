@@ -164,10 +164,10 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
           'https://maps.google.com/?q=${position.latitude},${position.longitude}';
     }
 
-    final baseMessage = '🚨 EMERGENCY!\n${state.userName} needs help!';
+    final baseMessage = 'EMERGENCY!\n${state.userName} needs help!';
     final notePart = note.isNotEmpty ? '\nNote: $note' : '';
-    final locationPart = '\n📍 Location: $locationLink';
-    final timePart = '\n⏰ Time: ${DateTime.now().toString().substring(11, 16)}';
+    final locationPart = '\nLocation: $locationLink';
+    final timePart = '\nTime: ${DateTime.now().toString().substring(11, 16)}';
 
     final finalMessage = '$baseMessage$notePart$locationPart$timePart';
 
@@ -318,9 +318,9 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                   border: Border.all(color: AppColors.border),
                 ),
                 child: Text(
-                  '🚨 EMERGENCY!\n${state.userName} needs help!'
+                  'EMERGENCY!\n${state.userName} needs help!'
                   '${note.isNotEmpty ? '\nNote: $note' : ''}'
-                  '\n📍 Location: https://maps.google.com/?q=...',
+                  '\nLocation: https://maps.google.com/?q=...',
                   style: const TextStyle(fontSize: 12, height: 1.35),
                 ),
               ),
