@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../providers/app_state.dart';
 import '../services/tts_service.dart';
 import '../theme.dart';
+import 'emergency_setup_screen.dart';
 
 class EmergencyScreen extends StatefulWidget {
   const EmergencyScreen({super.key});
@@ -128,8 +129,13 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
     });
 
     // 0. Ask for the SMS permission first (needed for direct sending)
+    debugPrint(
+      '[SMS] ▶ Send pressed (contacts: ${state.contacts.length}, gps: ${state.includeGps})',
+    );
     final smsStatus = await Permission.sms.request();
+    debugPrint('[SMS] permission: $smsStatus');
     if (!smsStatus.isGranted) {
+      debugPrint('[SMS] ✖ stopped: SMS permission not granted');
       if (mounted) {
         setState(() => _isSending = false);
         ScaffoldMessenger.of(context).showSnackBar(
@@ -146,6 +152,9 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
     Position? position;
     if (state.includeGps) {
       position = await _getLocation();
+      debugPrint(
+        '[SMS] GPS: $_gpsStatus, position: ${position?.latitude}, ${position?.longitude}',
+      );
     }
 
     // 2. Build the SMS Body
@@ -164,7 +173,10 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
 
     // 3. Get Recipients
     final recipients = state.contacts.map((c) => c.phone).toList();
+    debugPrint('[SMS] recipients: $recipients');
+    debugPrint('[SMS] message (${finalMessage.length} chars):\n$finalMessage');
     if (recipients.isEmpty) {
+      debugPrint('[SMS] ✖ stopped: no contacts saved');
       setState(() => _isSending = false);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -179,10 +191,14 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
 
     // 4. Send SMS
     try {
-      await sendSMS(
+      debugPrint('[SMS] sending to ${recipients.length} contact(s)...');
+      final result = await sendSMS(
         message: finalMessage,
         recipients: recipients,
         sendDirect: true,
+      );
+      debugPrint(
+        '[SMS] ✔ plugin result: $result (handed to Android, delivery not confirmed)',
       );
 
       if (mounted) {
@@ -190,6 +206,7 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
         _showSuccessDialog(recipients.length, position != null);
       }
     } catch (e) {
+      debugPrint('[SMS] ✖ FAILED: $e');
       if (mounted) {
         setState(() => _isSending = false);
         ScaffoldMessenger.of(context).showSnackBar(
@@ -676,65 +693,74 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                             ? c.name[0].toUpperCase()
                             : '?';
                         return Expanded(
-                          child: Padding(
-                            padding: EdgeInsets.only(
-                              right: c == state.contacts.last ? 0 : 8,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const EmergencySetupScreen(),
+                              ),
                             ),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                vertical: 14,
-                                horizontal: 6,
+                            child: Padding(
+                              padding: EdgeInsets.only(
+                                right: c == state.contacts.last ? 0 : 8,
                               ),
-                              decoration: BoxDecoration(
-                                color: Theme.of(context).cardColor,
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(
-                                  color: isDark
-                                      ? Colors.white12
-                                      : AppColors.border,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 14,
+                                  horizontal: 6,
                                 ),
-                              ),
-                              child: Column(
-                                children: [
-                                  Container(
-                                    width: 36,
-                                    height: 36,
-                                    decoration: BoxDecoration(
-                                      color: isDark
-                                          ? AppColors.pink.withOpacity(0.2)
-                                          : AppColors.pinkSoft,
-                                      shape: BoxShape.circle,
-                                    ),
-                                    alignment: Alignment.center,
-                                    child: Text(
-                                      initial,
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w800,
-                                        color: AppColors.pink,
+                                decoration: BoxDecoration(
+                                  color: Theme.of(context).cardColor,
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(
+                                    color: isDark
+                                        ? Colors.white12
+                                        : AppColors.border,
+                                  ),
+                                ),
+                                child: Column(
+                                  children: [
+                                    Container(
+                                      width: 36,
+                                      height: 36,
+                                      decoration: BoxDecoration(
+                                        color: isDark
+                                            ? AppColors.pink.withOpacity(0.2)
+                                            : AppColors.pinkSoft,
+                                        shape: BoxShape.circle,
+                                      ),
+                                      alignment: Alignment.center,
+                                      child: Text(
+                                        initial,
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w800,
+                                          color: AppColors.pink,
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    c.name,
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 13,
-                                      color: Theme.of(
-                                        context,
-                                      ).textTheme.bodyLarge?.color,
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      c.name,
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 13,
+                                        color: Theme.of(
+                                          context,
+                                        ).textTheme.bodyLarge?.color,
+                                      ),
                                     ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    c.phone,
-                                    textAlign: TextAlign.center,
-                                    style: const TextStyle(
-                                      fontSize: 9,
-                                      color: AppColors.textSoft,
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      c.phone,
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(
+                                        fontSize: 9,
+                                        color: AppColors.textSoft,
+                                      ),
                                     ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
                             ),
                           ),
