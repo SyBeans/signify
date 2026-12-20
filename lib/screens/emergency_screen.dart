@@ -531,18 +531,6 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                 children: [
                   Row(
                     children: [
-                      if (Navigator.canPop(context))
-                        GestureDetector(
-                          onTap: () => Navigator.pop(context),
-                          child: const Padding(
-                            padding: EdgeInsets.only(right: 12),
-                            child: Icon(
-                              Icons.arrow_back_ios_new,
-                              color: Colors.white,
-                              size: 20,
-                            ),
-                          ),
-                        ),
                       const Text(
                         'WORKS WITHOUT CAMERA',
                         style: TextStyle(
