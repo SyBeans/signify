@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
 import '../providers/app_state.dart';
 import '../theme.dart';
 
@@ -199,6 +200,28 @@ class EmergencyHistoryScreen extends StatelessWidget {
                                 style: const TextStyle(
                                   fontSize: 10,
                                   color: AppColors.red,
+                                ),
+                              ),
+                            ],
+                            if (!ok && a.message != 'Alert was not sent') ...[
+                              const SizedBox(height: 6),
+                              TextButton.icon(
+                                style: TextButton.styleFrom(
+                                  padding: EdgeInsets.zero,
+                                  minimumSize: const Size(0, 32),
+                                  tapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
+                                ),
+                                onPressed: () => SharePlus.instance.share(
+                                  ShareParams(text: a.message),
+                                ),
+                                icon: const Icon(Icons.share_rounded, size: 16),
+                                label: const Text(
+                                  'Send via another app',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
                               ),
                             ],

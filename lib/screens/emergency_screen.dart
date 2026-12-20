@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:flutter_sms/flutter_sms.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
@@ -229,25 +231,112 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
       }
     } catch (e) {
       debugPrint('[SMS] ✖ FAILED: $e');
+      final reason = e is PlatformException
+          ? (e.message ?? e.toString())
+          : e.toString();
       await state.addEmergencyAlert(
         EmergencyAlertEntry(
           message: finalMessage,
           recipients: recipientsLabel,
           success: false,
-          detail: e.toString(),
+          detail: reason,
           hasGps: position != null,
         ),
       );
       if (mounted) {
         setState(() => _isSending = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('❌ SMS Failed: $e'),
-            backgroundColor: AppColors.red,
-          ),
-        );
+        _showSmsFailedDialog(reason, finalMessage);
       }
     }
+  }
+
+  // One-tap share: builds the same alert (with GPS link) and opens the
+  // share sheet right away, without trying SMS first.
+  Future<void> _shareAlertNow(AppState state) async {
+    final note = _noteController.text.trim();
+    setState(() {
+      _isSending = true;
+      _gpsStatus = 'Waiting...';
+    });
+
+    Position? position;
+    if (state.includeGps) {
+      position = await _getLocation();
+    }
+
+    final locationLink = position != null
+        ? 'https://maps.google.com/?q=${position.latitude},${position.longitude}'
+        : 'GPS Unavailable';
+    final message =
+        'EMERGENCY!\n${state.userName} needs help!'
+        '${note.isNotEmpty ? '\nNote: $note' : ''}'
+        '\nLocation: $locationLink'
+        '\nTime: ${DateTime.now().toString().substring(11, 16)}';
+
+    if (mounted) setState(() => _isSending = false);
+    debugPrint('[SHARE] opening share sheet (${message.length} chars)');
+    await _shareViaApp(message);
+  }
+
+  // Backup when the SMS fails: share the same alert through any app
+  // (Messenger, WhatsApp, Viber, Telegram...). Needs mobile data or Wi-Fi.
+  Future<void> _shareViaApp(String message) async {
+    try {
+      await SharePlus.instance.share(ShareParams(text: message));
+    } catch (e) {
+      debugPrint('[SMS] share failed: $e');
+    }
+  }
+
+  void _showSmsFailedDialog(String reason, String message) {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Row(
+          children: [
+            Icon(Icons.error_outline, color: AppColors.red, size: 24),
+            SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'SMS was not sent',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+              ),
+            ),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(reason, style: const TextStyle(fontSize: 13)),
+            const SizedBox(height: 12),
+            const Text(
+              'Send the same alert through another app instead '
+              '(needs mobile data or Wi-Fi).',
+              style: TextStyle(fontSize: 12, color: AppColors.textSoft),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Close'),
+          ),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.red,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () {
+              Navigator.pop(ctx);
+              _shareViaApp(message);
+            },
+            icon: const Icon(Icons.share_rounded, size: 18),
+            label: const Text('Send via app'),
+          ),
+        ],
+      ),
+    );
   }
 
   void _showSuccessDialog(int contactCount, bool hasGps) {
@@ -580,6 +669,31 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                               ),
                             ],
                           ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+
+                    // ── Share the alert through any app (needs data) ──
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.red,
+                        side: const BorderSide(color: AppColors.red),
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      onPressed: _isSending
+                          ? null
+                          : () => _shareAlertNow(state),
+                      icon: const Icon(Icons.share_rounded, size: 18),
+                      label: const Text(
+                        'SHARE ALERT VIA APP (DATA)',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.6,
                         ),
                       ),
                     ),
