@@ -182,7 +182,7 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
     final baseMessage = 'EMERGENCY!\n${state.userName} needs help!';
     final notePart = note.isNotEmpty ? '\nNote: $note' : '';
     final locationPart = '\nLocation: $locationLink';
-    final timePart = '\nTime: ${DateTime.now().toString().substring(11, 16)}';
+    final timePart = '\nTime: ${_timeLabel()}';
 
     final finalMessage = '$baseMessage$notePart$locationPart$timePart';
 
@@ -250,6 +250,15 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
     }
   }
 
+  // 12-hour time with AM/PM, e.g. "11:03 AM"
+  String _timeLabel() {
+    final t = DateTime.now();
+    final hour = t.hour > 12 ? t.hour - 12 : (t.hour == 0 ? 12 : t.hour);
+    final minute = t.minute.toString().padLeft(2, '0');
+    final period = t.hour >= 12 ? 'PM' : 'AM';
+    return '$hour:$minute $period';
+  }
+
   // One-tap share: builds the same alert (with GPS link) and opens the
   // share sheet right away, without trying SMS first.
   Future<void> _shareAlertNow(AppState state) async {
@@ -271,7 +280,7 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
         'EMERGENCY!\n${state.userName} needs help!'
         '${note.isNotEmpty ? '\nNote: $note' : ''}'
         '\nLocation: $locationLink'
-        '\nTime: ${DateTime.now().toString().substring(11, 16)}';
+        '\nTime: ${_timeLabel()}';
 
     if (mounted) setState(() => _isSending = false);
     debugPrint('[SHARE] opening share sheet (${message.length} chars)');
