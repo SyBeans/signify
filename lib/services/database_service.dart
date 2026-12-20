@@ -21,7 +21,12 @@ class DatabaseService {
     final path = join(dir.path, 'signify.db');
     return await openDatabase(
       path,
-      version: 1,
+      version: 2,
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 2) {
+          await _createEmergencyAlertsTable(db);
+        }
+      },
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE translations (
@@ -52,8 +57,23 @@ class DatabaseService {
             value TEXT NOT NULL
           )
         ''');
+        await _createEmergencyAlertsTable(db);
       },
     );
+  }
+
+  Future<void> _createEmergencyAlertsTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS emergency_alerts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        timestamp INTEGER NOT NULL,
+        message TEXT NOT NULL,
+        recipients TEXT NOT NULL,
+        success INTEGER NOT NULL,
+        detail TEXT,
+        has_gps INTEGER DEFAULT 0
+      )
+    ''');
   }
 
   // ── TRANSLATIONS ──
@@ -127,6 +147,42 @@ class DatabaseService {
   Future<void> clearContacts() async {
     final db = await database;
     await db.delete('contacts');
+  }
+
+  // ── EMERGENCY ALERT HISTORY ──
+  Future<List<EmergencyAlertEntry>> getEmergencyAlerts() async {
+    final db = await database;
+    final maps = await db.query('emergency_alerts', orderBy: 'timestamp DESC');
+    return maps
+        .map(
+          (m) => EmergencyAlertEntry(
+            id: m['id'] as int,
+            time: DateTime.fromMillisecondsSinceEpoch(m['timestamp'] as int),
+            message: m['message'] as String,
+            recipients: m['recipients'] as String,
+            success: (m['success'] as int) == 1,
+            detail: m['detail'] as String? ?? '',
+            hasGps: (m['has_gps'] as int? ?? 0) == 1,
+          ),
+        )
+        .toList();
+  }
+
+  Future<int> insertEmergencyAlert(EmergencyAlertEntry entry) async {
+    final db = await database;
+    return await db.insert('emergency_alerts', {
+      'timestamp': entry.time.millisecondsSinceEpoch,
+      'message': entry.message,
+      'recipients': entry.recipients,
+      'success': entry.success ? 1 : 0,
+      'detail': entry.detail,
+      'has_gps': entry.hasGps ? 1 : 0,
+    });
+  }
+
+  Future<void> clearEmergencyAlerts() async {
+    final db = await database;
+    await db.delete('emergency_alerts');
   }
 
   // ── PHRASEBOOK FAVORITES ──

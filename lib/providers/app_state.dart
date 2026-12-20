@@ -27,6 +27,26 @@ class Contact {
   Contact({required this.name, required this.phone});
 }
 
+class EmergencyAlertEntry {
+  final int? id;
+  final DateTime time;
+  final String message;
+  final String recipients; // e.g. "Mom (+63...), Dad (+63...)"
+  final bool success; // true = handed to the phone's SMS system
+  final String detail; // error text when it failed
+  final bool hasGps;
+
+  EmergencyAlertEntry({
+    this.id,
+    DateTime? time,
+    required this.message,
+    required this.recipients,
+    required this.success,
+    this.detail = '',
+    this.hasGps = false,
+  }) : time = time ?? DateTime.now();
+}
+
 class AppState extends ChangeNotifier {
   final _db = DatabaseService();
 
@@ -44,6 +64,7 @@ class AppState extends ChangeNotifier {
 
   List<Contact> contacts = [];
   List<TranslationEntry> history = [];
+  List<EmergencyAlertEntry> emergencyAlerts = [];
   Set<String> phrasebookFavs = {};
 
   // Live sentence builder
@@ -91,6 +112,9 @@ class AppState extends ChangeNotifier {
 
     // 4. Load Favorites
     phrasebookFavs = await _db.getPhrasebookFavs();
+
+    // 5. Load Emergency Alert History
+    emergencyAlerts = await _db.getEmergencyAlerts();
 
     notifyListeners();
   }
@@ -187,6 +211,30 @@ class AppState extends ChangeNotifier {
     } else {
       phrasebookFavs.add(english);
     }
+    notifyListeners();
+  }
+
+  // ── Emergency Alert History ──
+  Future<void> addEmergencyAlert(EmergencyAlertEntry entry) async {
+    final id = await _db.insertEmergencyAlert(entry);
+    emergencyAlerts.insert(
+      0,
+      EmergencyAlertEntry(
+        id: id,
+        time: entry.time,
+        message: entry.message,
+        recipients: entry.recipients,
+        success: entry.success,
+        detail: entry.detail,
+        hasGps: entry.hasGps,
+      ),
+    );
+    notifyListeners();
+  }
+
+  Future<void> clearEmergencyAlerts() async {
+    await _db.clearEmergencyAlerts();
+    emergencyAlerts.clear();
     notifyListeners();
   }
 

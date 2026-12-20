@@ -8,6 +8,7 @@ import '../providers/app_state.dart';
 import '../services/tts_service.dart';
 import '../theme.dart';
 import 'emergency_setup_screen.dart';
+import 'emergency_history_screen.dart';
 
 class EmergencyScreen extends StatefulWidget {
   const EmergencyScreen({super.key});
@@ -128,6 +129,10 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
       _gpsStatus = 'Waiting...';
     });
 
+    final recipientsLabel = state.contacts
+        .map((c) => '${c.name} (${c.phone})')
+        .join(', ');
+
     // 0. Ask for the SMS permission first (needed for direct sending)
     debugPrint(
       '[SMS] ▶ Send pressed (contacts: ${state.contacts.length}, gps: ${state.includeGps})',
@@ -136,6 +141,14 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
     debugPrint('[SMS] permission: $smsStatus');
     if (!smsStatus.isGranted) {
       debugPrint('[SMS] ✖ stopped: SMS permission not granted');
+      await state.addEmergencyAlert(
+        EmergencyAlertEntry(
+          message: 'Alert was not sent',
+          recipients: recipientsLabel,
+          success: false,
+          detail: 'SMS permission was denied',
+        ),
+      );
       if (mounted) {
         setState(() => _isSending = false);
         ScaffoldMessenger.of(context).showSnackBar(
@@ -201,12 +214,30 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
         '[SMS] ✔ plugin result: $result (handed to Android, delivery not confirmed)',
       );
 
+      await state.addEmergencyAlert(
+        EmergencyAlertEntry(
+          message: finalMessage,
+          recipients: recipientsLabel,
+          success: true,
+          hasGps: position != null,
+        ),
+      );
+
       if (mounted) {
         setState(() => _isSending = false);
         _showSuccessDialog(recipients.length, position != null);
       }
     } catch (e) {
       debugPrint('[SMS] ✖ FAILED: $e');
+      await state.addEmergencyAlert(
+        EmergencyAlertEntry(
+          message: finalMessage,
+          recipients: recipientsLabel,
+          success: false,
+          detail: e.toString(),
+          hasGps: position != null,
+        ),
+      );
       if (mounted) {
         setState(() => _isSending = false);
         ScaffoldMessenger.of(context).showSnackBar(
@@ -766,6 +797,66 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                           ),
                         );
                       }).toList(),
+                    ),
+                    const SizedBox(height: 12),
+
+                    // ── Alert history button ──
+                    InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const EmergencyHistoryScreen(),
+                        ),
+                      ),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 12,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).cardColor,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: isDark ? Colors.white12 : AppColors.border,
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.history_rounded,
+                              size: 18,
+                              color: AppColors.textSoft,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                'Alert history',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 13,
+                                  color: Theme.of(
+                                    context,
+                                  ).textTheme.bodyLarge?.color,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              '${state.emergencyAlerts.length}',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textSoft,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            const Icon(
+                              Icons.chevron_right,
+                              color: AppColors.grey,
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                     const SizedBox(height: 24),
 
