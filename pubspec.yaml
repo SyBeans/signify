@@ -43,7 +43,6 @@ flutter:
   assets:
     - assets/models/
     - assets/icon/app_icon.png
-    - assets/icon/app_icon_foreground.png
     - assets/icon/splash_logo_v2.png                  # 🆕 Added for splash
 
 flutter_launcher_icons:
