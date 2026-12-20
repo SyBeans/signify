@@ -168,7 +168,7 @@ class AboutScreen extends StatelessWidget {
               border: Border.all(color: AppColors.green.withOpacity(0.4)),
             ),
             child: const Text(
-              'VERSION 1.3.3',
+              'VERSION 1.4.1',
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w800,
@@ -206,7 +206,7 @@ class AboutScreen extends StatelessWidget {
       children: [
         _kvRow('Sign Recognition', 'v6 · FSL-105 + Team + REST · 98.57%'),
         const Divider(height: 20),
-        _kvRow('Emotion Recognition', 'v12.5 · 4-class · 80.60%'),
+        _kvRow('Emotion Recognition', 'v12.5 · 4-class · 80.76%'),
         const Divider(height: 20),
         _kvRow('Hand & Face Tracking', 'MediaPipe Landmarker · Face Mesh'),
         const Divider(height: 20),
