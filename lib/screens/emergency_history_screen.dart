@@ -148,7 +148,7 @@ class EmergencyHistoryScreen extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              ok ? 'Sent to SMS system' : 'Failed to send',
+                              ok ? 'Sent' : 'Failed to send',
                               style: TextStyle(
                                 fontWeight: FontWeight.w700,
                                 fontSize: 15,
@@ -182,7 +182,7 @@ class EmergencyHistoryScreen extends StatelessWidget {
                             if (ok) ...[
                               const SizedBox(height: 6),
                               const Text(
-                                'Delivery not confirmed — check your Messages app.',
+                                'Accepted by the network. Delivery to the contact is not confirmed.',
                                 style: TextStyle(
                                   fontSize: 10,
                                   fontStyle: FontStyle.italic,

@@ -80,15 +80,84 @@ class FlutterSmsPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
                 if (sendDirect) {
                     try {
                         val smsManager = SmsManager.getDefault()
-                        for (recipient in recipients) {
-                            val parts = smsManager.divideMessage(message)
-                           if (parts.size > 1) {
-                               smsManager.sendMultipartTextMessage(recipient, null, parts, null, null)
-                           } else {
-                               smsManager.sendTextMessage(recipient, null, message, null, null)
-                           }
+                        val ctx = activity?.applicationContext
+                        if (ctx == null) {
+                            result.error("SMS Failed", "App is not in the foreground", null)
+                            return
                         }
-                        result.success("SMS Sent!")
+                        val parts = smsManager.divideMessage(message)
+                        val total = recipients.size * parts.size
+                        val action = "com.example.flutter_sms.SMS_SENT_" + System.currentTimeMillis()
+                        val handler = android.os.Handler(android.os.Looper.getMainLooper())
+                        var received = 0
+                        var failure: String? = null
+                        var finished = false
+                        var registered: android.content.BroadcastReceiver? = null
+
+                        fun describe(code: Int): String = when (code) {
+                            SmsManager.RESULT_ERROR_GENERIC_FAILURE -> "Carrier or SIM refused the message (check load and signal)"
+                            SmsManager.RESULT_ERROR_NO_SERVICE -> "No cellular service"
+                            SmsManager.RESULT_ERROR_NULL_PDU -> "Invalid message"
+                            SmsManager.RESULT_ERROR_RADIO_OFF -> "Radio is off (airplane mode?)"
+                            else -> "Error code " + code
+                        }
+
+                        fun complete() {
+                            if (finished) return
+                            finished = true
+                            handler.removeCallbacksAndMessages(null)
+                            try {
+                                registered?.let { ctx.unregisterReceiver(it) }
+                            } catch (e: Exception) {
+                            }
+                            val f = failure
+                            if (f == null) {
+                                result.success("SMS Sent!")
+                            } else {
+                                result.error("SMS Failed", f, null)
+                            }
+                        }
+
+                        val rcv = object : android.content.BroadcastReceiver() {
+                            override fun onReceive(c: android.content.Context?, intent: android.content.Intent?) {
+                                if (resultCode != android.app.Activity.RESULT_OK && failure == null) {
+                                    failure = describe(resultCode)
+                                }
+                                received++
+                                if (received >= total) complete()
+                            }
+                        }
+                        registered = rcv
+
+                        val filter = android.content.IntentFilter(action)
+                        if (android.os.Build.VERSION.SDK_INT >= 33) {
+                            ctx.registerReceiver(rcv, filter, android.content.Context.RECEIVER_NOT_EXPORTED)
+                        } else {
+                            ctx.registerReceiver(rcv, filter)
+                        }
+
+                        val sentIntent = android.app.PendingIntent.getBroadcast(
+                            ctx,
+                            0,
+                            android.content.Intent(action).setPackage(ctx.packageName),
+                            android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+                        )
+
+                        // No answer from the phone after 30 s -> report it instead of hanging
+                        handler.postDelayed({
+                            if (failure == null) failure = "No send confirmation from the phone (timed out)"
+                            complete()
+                        }, 30000)
+
+                        for (recipient in recipients) {
+                            if (parts.size > 1) {
+                                val sentIntents = ArrayList<android.app.PendingIntent>()
+                                for (i in parts.indices) sentIntents.add(sentIntent)
+                                smsManager.sendMultipartTextMessage(recipient, null, parts, sentIntents, null)
+                            } else {
+                                smsManager.sendTextMessage(recipient, null, message, sentIntent, null)
+                            }
+                        }
                     } catch (e: Exception) {
                         result.error("SMS Failed", e.message, e.localizedMessage)
                     }
