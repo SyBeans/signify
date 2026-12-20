@@ -123,7 +123,7 @@ class AboutScreen extends StatelessWidget {
             child: ClipRRect(
               borderRadius: BorderRadius.circular(20),
               child: Image.asset(
-                'assets/icon/app_icon.png',
+                'assets/icon/app_icon_foreground.png',
                 fit: BoxFit.cover,
                 errorBuilder: (context, error, stack) => Container(
                   color: Colors.white.withOpacity(0.08),
@@ -168,7 +168,7 @@ class AboutScreen extends StatelessWidget {
               border: Border.all(color: AppColors.green.withOpacity(0.4)),
             ),
             child: const Text(
-              'VERSION 1.4.1',
+              'VERSION 1.4.2',
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w800,
