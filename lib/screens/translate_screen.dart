@@ -22,7 +22,6 @@ import '../utils/sign_mapping.dart';
 
 // 🆕 FPS backports from plugin_test
 const int kUIThrottleMs = 80;
-const int kSignSkipEmotionBufferThreshold = 4;
 
 // 🆕 Ghost-hand filter + hand confidence (values validated in plugin_test)
 const double kHandDetectionConfidence = 0.45;
@@ -147,6 +146,10 @@ class _TranslateScreenState extends State<TranslateScreen> {
   // >0.7 = overexposed. Shown in the detect-chips row (last chip).
   double _lastBrightness = 0.0;
 
+  // 🆕 Torch (camera LED flashlight) toggle — chip beside LOW + burger menu.
+  // Typically only works on the back camera (front cams rarely have a flash).
+  bool _torchOn = false;
+
   List<MapEntry<String, double>> _topPredictions = [];
 
   Timer? _handDropTimer;
@@ -171,9 +174,6 @@ class _TranslateScreenState extends State<TranslateScreen> {
   bool get _alternateMediaPipe => true;
   int get _effectiveEmotionSkip =>
       _resIndex == 0 ? 5 : (_resIndex == 1 ? 6 : 8);
-
-  bool get _isActivelySigning =>
-      _signBuffer.length >= kSignSkipEmotionBufferThreshold;
 
   @override
   void initState() {
@@ -246,6 +246,9 @@ class _TranslateScreenState extends State<TranslateScreen> {
     } catch (e) {
       return;
     }
+
+    // 🆕 Reset torch state when (re)opening camera
+    _torchOn = false;
 
     _faceDetector ??= await FaceDetector.create();
     _handPlugin ??= HandLandmarkerPlugin.create(
@@ -415,7 +418,8 @@ class _TranslateScreenState extends State<TranslateScreen> {
 
       if (_modelsReady) {
         if (isHandFrame) _updateSignStream(image, faceOut);
-        if (isFaceFrame && !_isActivelySigning) {
+        // 🆕 EMOTION RUNS DURING SIGNING TOO — pause removed
+        if (isFaceFrame) {
           _updateEmotion(image, faceOut);
         }
         _checkHandDropForAutoSave();
@@ -712,7 +716,6 @@ class _TranslateScreenState extends State<TranslateScreen> {
       });
 
       // 🆕 Brightness = mean luminance of the 48×48 face crop (0..1).
-      // Computed here while we already have the crop; 2304 adds/sec — free.
       double rawMean = 0.0;
       for (final v in raw) {
         rawMean += v;
@@ -778,6 +781,7 @@ class _TranslateScreenState extends State<TranslateScreen> {
       _emotionVoteBuffer.clear();
       _emotionFrameCounter = 0;
       _lastBrightness = 0.0;
+      _torchOn = false; // 🆕 torch off after camera switch
     });
     try {
       await _controller?.stopImageStream();
@@ -786,6 +790,22 @@ class _TranslateScreenState extends State<TranslateScreen> {
     _faceLandmarks = [];
     _handLandmarks = [];
     await _openCamera();
+  }
+
+  // 🆕 Torch (LED) toggle — try to turn on the camera flash.
+  // Most front cameras don't have a flash → the try/catch resets the state.
+  Future<void> _toggleTorch() async {
+    final c = _controller;
+    if (c == null || !c.value.isInitialized) return;
+    try {
+      final next = !_torchOn;
+      await c.setFlashMode(next ? FlashMode.torch : FlashMode.off);
+      if (mounted) setState(() => _torchOn = next);
+      debugPrint('🔦 TORCH: ${next ? "ON" : "OFF"}');
+    } catch (e) {
+      debugPrint('⚠️ TORCH failed: $e');
+      if (mounted) setState(() => _torchOn = false);
+    }
   }
 
   Future<void> _applyResolution(int newIndex) async {
@@ -918,33 +938,50 @@ class _TranslateScreenState extends State<TranslateScreen> {
                     ),
                   ),
                   const SizedBox(width: 6),
+                  // 🆕 Torch toggle chip — sits beside LOW. Tap to toggle LED.
+                  // 💡 = off (white), 🔦 = on (amber). Front cam has no LED → stays 💡.
+                  _miniIconChip(
+                    onTap: _toggleTorch,
+                    child: Text(
+                      _torchOn ? '🔦' : '💡',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: _torchOn ? Colors.amber : Colors.white70,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
                   PopupMenuButton<String>(
                     onSelected: (v) {
-                      if (v == 'low') _applyResolution(0);
-                      if (v == 'med') _applyResolution(1);
-                      if (v == 'high') _applyResolution(2);
+                      if (v == 'torch') _toggleTorch();
                       if (v == 'flip') _switchCamera();
                     },
                     itemBuilder: (context) => [
-                      CheckedPopupMenuItem(
-                        value: 'low',
-                        checked: _resIndex == 0,
-                        child: const Text('Low (240p)'),
+                      PopupMenuItem(
+                        value: 'torch',
+                        child: Row(
+                          children: [
+                            Icon(
+                              _torchOn
+                                  ? Icons.flashlight_on
+                                  : Icons.flashlight_off,
+                              size: 18,
+                              color: _torchOn ? Colors.amber : Colors.grey,
+                            ),
+                            const SizedBox(width: 12),
+                            Text(_torchOn ? 'Light ON' : 'Light OFF'),
+                          ],
+                        ),
                       ),
-                      CheckedPopupMenuItem(
-                        value: 'med',
-                        checked: _resIndex == 1,
-                        child: const Text('Medium (480p)'),
-                      ),
-                      CheckedPopupMenuItem(
-                        value: 'high',
-                        checked: _resIndex == 2,
-                        child: const Text('High (720p)'),
-                      ),
-                      const PopupMenuDivider(),
                       const PopupMenuItem(
                         value: 'flip',
-                        child: Text('Flip camera'),
+                        child: Row(
+                          children: [
+                            Icon(Icons.cameraswitch, size: 18),
+                            SizedBox(width: 12),
+                            Text('Flip camera'),
+                          ],
+                        ),
                       ),
                     ],
                     child: Container(
@@ -1005,7 +1042,7 @@ class _TranslateScreenState extends State<TranslateScreen> {
                           ],
                         ),
                       ),
-                    // 🆕 Brightness chip — LAST in the row.
+                    // 🆕 Brightness chip — last in the detect row (beside FACE + emotion).
                     // Hidden until the first emotion frame computes it.
                     if (_lastBrightness > 0)
                       Container(
