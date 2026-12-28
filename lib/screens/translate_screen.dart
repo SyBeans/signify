@@ -951,12 +951,32 @@ class _TranslateScreenState extends State<TranslateScreen> {
                     ),
                   ),
                   const SizedBox(width: 6),
+                  // 🆕 Burger menu — LOW/MED/HIGH resolutions (with ✓) + torch + flip
                   PopupMenuButton<String>(
                     onSelected: (v) {
+                      if (v == 'low') _applyResolution(0);
+                      if (v == 'med') _applyResolution(1);
+                      if (v == 'high') _applyResolution(2);
                       if (v == 'torch') _toggleTorch();
                       if (v == 'flip') _switchCamera();
                     },
                     itemBuilder: (context) => [
+                      CheckedPopupMenuItem(
+                        value: 'low',
+                        checked: _resIndex == 0,
+                        child: const Text('Low (240p)'),
+                      ),
+                      CheckedPopupMenuItem(
+                        value: 'med',
+                        checked: _resIndex == 1,
+                        child: const Text('Medium (480p)'),
+                      ),
+                      CheckedPopupMenuItem(
+                        value: 'high',
+                        checked: _resIndex == 2,
+                        child: const Text('High (720p)'),
+                      ),
+                      const PopupMenuDivider(),
                       PopupMenuItem(
                         value: 'torch',
                         child: Row(
