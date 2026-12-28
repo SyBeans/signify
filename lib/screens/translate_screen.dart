@@ -41,6 +41,15 @@ const double kMinHandSpan = 0.12;
 // (wrist + fingertips). FPS ≥ kFullHandMinFps → all 21 points.
 const double kFullHandMinFps = 20.0;
 
+// 🆕 Back-camera zoom — compensates the back camera's wider FOV
+// (back ~70° vs front ~55°). 1.3x ≈ front FOV match. Front cam is fixed 1.0x.
+// The app ALWAYS runs at ResolutionPreset.low — LOW matches the webcam training
+// FOV (4:3) and gives the highest FPS on the TECNO. Zoom replaces the old
+// LOW/MED/HIGH resolution picker (which was useless — MED/HIGH were slower AND
+// changed the FOV by cropping the sensor).
+const double kBackCamZoom = 1.0;
+const List<double> kBackCamZoomSteps = [1.0, 1.3, 1.5, 1.8, 2.2, 2.6, 3.0];
+
 List<double> _extractFaceCropInBackground(Map<String, dynamic> data) {
   final Uint8List bytes = data['bytes'];
   final int width = data['width'];
@@ -100,7 +109,12 @@ class _TranslateScreenState extends State<TranslateScreen> {
 
   List<CameraDescription> _cameras = [];
   int _cameraIndex = 0;
-  int _resIndex = 0;
+
+  // 🆕 Back-camera zoom state (front is always 1.0x)
+  double _backZoom = kBackCamZoom;
+  double _zoomNow = 1.0;
+  double _minZoom = 1.0;
+  double _maxZoom = 1.0;
 
   bool _isSwitching = false;
   bool _isProcessing = false;
@@ -146,7 +160,7 @@ class _TranslateScreenState extends State<TranslateScreen> {
   // >0.7 = overexposed. Shown in the detect-chips row (last chip).
   double _lastBrightness = 0.0;
 
-  // 🆕 Torch (camera LED flashlight) toggle — chip beside LOW + burger menu.
+  // 🆕 Torch (camera LED flashlight) toggle — chip beside zoom + burger menu.
   // Typically only works on the back camera (front cams rarely have a flash).
   bool _torchOn = false;
 
@@ -170,10 +184,10 @@ class _TranslateScreenState extends State<TranslateScreen> {
   // 🆕 FPS-based hand dot count: <20 FPS = 6 dots, ≥20 FPS = 21 dots.
   bool get _showFullHandPts => _fps >= kFullHandMinFps;
 
-  int get _rawFrameSkipMod => _resIndex == 2 ? 2 : 1;
+  // 🆕 Always LOW resolution (best FPS + matches training FOV).
+  int get _rawFrameSkipMod => 1;
   bool get _alternateMediaPipe => true;
-  int get _effectiveEmotionSkip =>
-      _resIndex == 0 ? 5 : (_resIndex == 1 ? 6 : 8);
+  int get _effectiveEmotionSkip => 5;
 
   @override
   void initState() {
@@ -238,7 +252,7 @@ class _TranslateScreenState extends State<TranslateScreen> {
     _controller = null;
     _controller = CameraController(
       _cameras[_cameraIndex],
-      LandmarkConfig.resolutions[_resIndex],
+      ResolutionPreset.low, // 🆕 always LOW — matches training + max FPS
       enableAudio: false,
     );
     try {
@@ -249,6 +263,9 @@ class _TranslateScreenState extends State<TranslateScreen> {
 
     // 🆕 Reset torch state when (re)opening camera
     _torchOn = false;
+
+    // 🆕 Apply back-camera zoom (front stays 1.0x)
+    await _applyBackZoom();
 
     _faceDetector ??= await FaceDetector.create();
     _handPlugin ??= HandLandmarkerPlugin.create(
@@ -808,18 +825,53 @@ class _TranslateScreenState extends State<TranslateScreen> {
     }
   }
 
-  Future<void> _applyResolution(int newIndex) async {
-    if (_isSwitching || newIndex == _resIndex) return;
-    setState(() {
-      _isSwitching = true;
-      _resIndex = newIndex;
-      _frameCounter = 0;
-      _processFrameCounter = 0;
-    });
+  // 🆕 Back-camera zoom — applies the current `_backZoom` on the back camera,
+  // always 1.0x on the front. Called after camera init/switch.
+  Future<void> _applyBackZoom() async {
+    final c = _controller;
+    if (c == null || !c.value.isInitialized) return;
     try {
-      await _controller?.stopImageStream();
-    } catch (_) {}
-    await _openCamera();
+      final minZ = await c.getMinZoomLevel();
+      final maxZ = await c.getMaxZoomLevel();
+      final target = _isFrontCamera ? 1.0 : _backZoom;
+      final z = target.clamp(minZ, maxZ).toDouble();
+      await c.setZoomLevel(z);
+      _zoomNow = _isFrontCamera ? 1.0 : z;
+      _minZoom = minZ;
+      _maxZoom = maxZ;
+      debugPrint(
+        '🔍 ZOOM ${_isFrontCamera ? "FRONT" : "BACK"}: '
+        '${z.toStringAsFixed(2)}x (range ${minZ.toStringAsFixed(1)}–${maxZ.toStringAsFixed(1)})',
+      );
+    } catch (e) {
+      debugPrint('⚠️ ZOOM failed: $e');
+      _zoomNow = _isFrontCamera ? 1.0 : _backZoom;
+    }
+  }
+
+  // 🆕 Set back zoom (only meaningful on back camera). Clears the sign
+  // buffer so the hand-scale change doesn't bleed into the next sign.
+  Future<void> _setBackZoom(double z) async {
+    _backZoom = z;
+    _signBuffer.clear();
+    _lastSignPositions = null;
+    _signMotionHistory.clear();
+    _signVoteBuffer.clear();
+    _signPredictCounter = 0;
+    _topPredictions = [];
+    _framesSinceHandSeen = 0;
+    await _applyBackZoom();
+    if (mounted) setState(() {});
+  }
+
+  // 🆕 Cycle through zoom steps (tap the zoom chip).
+  void _cycleZoom() {
+    if (_isFrontCamera) return; // front cam = fixed 1.0x
+    final idx = kBackCamZoomSteps.indexWhere(
+      (z) => (z - _backZoom).abs() < 0.01,
+    );
+    final next = kBackCamZoomSteps[(idx + 1) % kBackCamZoomSteps.length];
+    _setBackZoom(next);
   }
 
   @override
@@ -924,21 +976,21 @@ class _TranslateScreenState extends State<TranslateScreen> {
                     ),
                   ),
                   const SizedBox(width: 6),
+                  // 🆕 Zoom chip — replaces the LOW chip. Shows current zoom,
+                  // tap cycles through kBackCamZoomSteps. Front cam = fixed 1.0x.
                   _miniIconChip(
-                    onTap: () => _applyResolution(
-                      (_resIndex + 1) % LandmarkConfig.resolutions.length,
-                    ),
+                    onTap: _isFrontCamera ? null : _cycleZoom,
                     child: Text(
-                      LandmarkConfig.resolutionLabels[_resIndex],
-                      style: const TextStyle(
+                      '${_zoomNow.toStringAsFixed(1)}x',
+                      style: TextStyle(
                         fontSize: 9,
                         fontWeight: FontWeight.w800,
-                        color: Colors.yellow,
+                        color: _isFrontCamera ? Colors.white38 : Colors.cyan,
                       ),
                     ),
                   ),
                   const SizedBox(width: 6),
-                  // 🆕 Torch toggle chip — sits beside LOW. Tap to toggle LED.
+                  // 🆕 Torch toggle chip — sits beside zoom. Tap to toggle LED.
                   // 💡 = off (white), 🔦 = on (amber). Front cam has no LED → stays 💡.
                   _miniIconChip(
                     onTap: _toggleTorch,
@@ -951,30 +1003,41 @@ class _TranslateScreenState extends State<TranslateScreen> {
                     ),
                   ),
                   const SizedBox(width: 6),
-                  // 🆕 Burger menu — LOW/MED/HIGH resolutions (with ✓) + torch + flip
+                  // 🆕 Burger menu — back-camera zoom steps + torch + flip
                   PopupMenuButton<String>(
                     onSelected: (v) {
-                      if (v == 'low') _applyResolution(0);
-                      if (v == 'med') _applyResolution(1);
-                      if (v == 'high') _applyResolution(2);
+                      if (v.startsWith('zoom_')) {
+                        final z = double.tryParse(v.substring(5)) ?? 1.0;
+                        _setBackZoom(z);
+                      }
                       if (v == 'torch') _toggleTorch();
                       if (v == 'flip') _switchCamera();
                     },
                     itemBuilder: (context) => [
-                      CheckedPopupMenuItem(
-                        value: 'low',
-                        checked: _resIndex == 0,
-                        child: const Text('Low (240p)'),
+                      PopupMenuItem<String>(
+                        enabled: false,
+                        height: 30,
+                        child: Text(
+                          _isFrontCamera
+                              ? 'Zoom (back camera only)'
+                              : 'Back camera zoom',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            color: _isFrontCamera
+                                ? Colors.grey
+                                : Colors.white70,
+                          ),
+                        ),
                       ),
-                      CheckedPopupMenuItem(
-                        value: 'med',
-                        checked: _resIndex == 1,
-                        child: const Text('Medium (480p)'),
-                      ),
-                      CheckedPopupMenuItem(
-                        value: 'high',
-                        checked: _resIndex == 2,
-                        child: const Text('High (720p)'),
+                      ...kBackCamZoomSteps.map(
+                        (z) => CheckedPopupMenuItem<String>(
+                          value: 'zoom_$z',
+                          checked:
+                              !_isFrontCamera && (_backZoom - z).abs() < 0.01,
+                          enabled: !_isFrontCamera,
+                          child: Text('${z.toStringAsFixed(1)}x'),
+                        ),
                       ),
                       const PopupMenuDivider(),
                       PopupMenuItem(
