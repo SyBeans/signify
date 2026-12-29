@@ -74,8 +74,59 @@ class AppState extends ChangeNotifier {
   String currentEmotion = 'Neutral';
   double currentEmotionConfidence = 0.0;
 
-  String get englishSentence => sentence.map((e) => e['en'] ?? '').join(' ');
-  String get filipinoSentence => sentence.map((e) => e['fil'] ?? '').join(' ');
+  // 🆕 Sentence emotion = mode (most common) of the per-word emotions.
+  // Each word stored its own emotion at commit time (frozen currentEmotion
+  // when that word committed). Falls back to the live currentEmotion when
+  // the sentence is empty. This is what the sentence-builder chip shows —
+  // NOT the live face — so it doesn't flicker when you relax.
+  String get sentenceEmotion {
+    if (sentence.isEmpty) return currentEmotion;
+    final counts = <String, int>{};
+    for (final s in sentence) {
+      final e = s['emotion'] ?? 'Neutral';
+      counts[e] = (counts[e] ?? 0) + 1;
+    }
+    return counts.entries.reduce((a, b) => a.value >= b.value ? a : b).key;
+  }
+
+  // 🆕 FSL grammar punctuation from the sentence emotion:
+  //   Surprise (raised brows) → ?   (yes/no question)
+  //   Negative (furrowed)     → !   (emphasis)
+  //   Positive / Neutral       → .   (statement)
+  String get sentencePunctuation {
+    if (sentence.isEmpty) return '';
+    switch (sentenceEmotion) {
+      case 'Surprise':
+        return '?';
+      case 'Negative':
+        return '!';
+      default:
+        return '.';
+    }
+  }
+
+  // 🆕 The sentence text now ends with the emotion-driven punctuation.
+  // The endsWith guard prevents double-punctuation: question signs like
+  // WHY? already end with '?' (from displayEnglish) → no '?.' or '?!' added.
+  String get englishSentence {
+    if (sentence.isEmpty) return '';
+    final base = sentence.map((e) => e['en'] ?? '').join(' ');
+    if (base.isEmpty) return base;
+    if (base.endsWith('?') || base.endsWith('!') || base.endsWith('.')) {
+      return base;
+    }
+    return '$base$sentencePunctuation';
+  }
+
+  String get filipinoSentence {
+    if (sentence.isEmpty) return '';
+    final base = sentence.map((e) => e['fil'] ?? '').join(' ');
+    if (base.isEmpty) return base;
+    if (base.endsWith('?') || base.endsWith('!') || base.endsWith('.')) {
+      return base;
+    }
+    return '$base$sentencePunctuation';
+  }
 
   AppState() {
     _loadAllData();
@@ -156,7 +207,10 @@ class AppState extends ChangeNotifier {
     final entry = TranslationEntry(
       english: englishSentence,
       filipino: filipinoSentence,
-      emotion: currentEmotion,
+      // 🆕 Save the SENTENCE emotion (mode of the per-word emotions) — not
+      // the live currentEmotion (which could be Neutral if you relaxed
+      // before tapping Save). Keeps History consistent with the punctuation.
+      emotion: sentenceEmotion,
       confidence: lastSignConfidence,
     );
     final id = await _db.insertTranslation(entry);

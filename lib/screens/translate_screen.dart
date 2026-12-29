@@ -50,6 +50,15 @@ const double kFullHandMinFps = 20.0;
 const double kBackCamZoom = 1.0;
 const List<double> kBackCamZoomSteps = [1.0, 1.3, 1.5, 1.8, 2.2, 2.6, 3.0];
 
+// 🆕 Sign vote / commit constants — ported from plugin_test (faster).
+// REST still needs the FULL window (5/5) to block — see _updateSignStream.
+const int kSignVoteWindow = 5;
+const int kSignStableVoteCount = 3;
+const int kSignCooldownMs = 800;
+
+// 🆕 Emotion smoothing window — 3 votes (much faster flip than the old 8).
+const int kEmotionSmoothingLen = 3;
+
 List<double> _extractFaceCropInBackground(Map<String, dynamic> data) {
   final Uint8List bytes = data['bytes'];
   final int width = data['width'];
@@ -636,24 +645,30 @@ class _TranslateScreenState extends State<TranslateScreen> {
 
     if (conf >= 0.45) {
       _signVoteBuffer.add(label);
-      if (_signVoteBuffer.length > 6) _signVoteBuffer.removeAt(0);
+      if (_signVoteBuffer.length > kSignVoteWindow) {
+        _signVoteBuffer.removeAt(0);
+      }
 
-      if (_signVoteBuffer.length == 6) {
+      if (_signVoteBuffer.length == kSignVoteWindow) {
         final counts = <String, int>{};
         for (final l in _signVoteBuffer) counts[l] = (counts[l] ?? 0) + 1;
         final winner = counts.entries.reduce(
           (a, b) => a.value >= b.value ? a : b,
         );
 
-        if (winner.value >= 4) {
+        if (winner.value >= kSignStableVoteCount) {
           if (winner.key == "REST") {
-            if (winner.value >= 6) {
-              debugPrint('🛑 REST BLOCKED (${winner.value}/6)');
+            // 🆕 Option B: REST must be UNANIMOUS (5/5) to block.
+            if (winner.value >= kSignVoteWindow) {
+              debugPrint('🛑 REST BLOCKED (${winner.value}/$kSignVoteWindow)');
               _restBlockedCount++;
               _signVoteBuffer.clear();
-              _signCooldownUntil = DateTime.now().millisecondsSinceEpoch + 1000;
+              _signCooldownUntil =
+                  DateTime.now().millisecondsSinceEpoch + kSignCooldownMs;
             } else {
-              debugPrint('🟡 REST weak (${winner.value}/6) — ignoring');
+              debugPrint(
+                '🟡 REST weak (${winner.value}/$kSignVoteWindow) — ignoring',
+              );
             }
             return;
           }
@@ -669,7 +684,8 @@ class _TranslateScreenState extends State<TranslateScreen> {
             state.addToSentence(displayEn, displayFil, state.currentEmotion);
             state.setSignState(displayEn, conf);
             _signVoteBuffer.clear();
-            _signCooldownUntil = DateTime.now().millisecondsSinceEpoch + 1000;
+            _signCooldownUntil =
+                DateTime.now().millisecondsSinceEpoch + kSignCooldownMs;
             if (state.autoSpeak) {
               final textToSpeak = state.speechLanguage == 'fil'
                   ? displayFil
@@ -763,7 +779,9 @@ class _TranslateScreenState extends State<TranslateScreen> {
         String frameLabel = EmotionModelService.classNames[frameIdx];
         if (frameTop >= 0.40) {
           _emotionVoteBuffer.add(frameLabel);
-          if (_emotionVoteBuffer.length > 8) _emotionVoteBuffer.removeAt(0);
+          if (_emotionVoteBuffer.length > kEmotionSmoothingLen) {
+            _emotionVoteBuffer.removeAt(0);
+          }
         }
         if (_emotionVoteBuffer.isNotEmpty) {
           final counts = <String, int>{};
@@ -889,8 +907,19 @@ class _TranslateScreenState extends State<TranslateScreen> {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
-    final emo = state.currentEmotion;
+    final emo = state.currentEmotion; // ← LIVE face (header chip uses this)
     final emoData = _emotionMap[emo] ?? _emotionMap['Neutral']!;
+    // 🆕 SENTENCE emotion — mode of the per-word emotions (sentence-builder chip)
+    final sentenceEmo = state.sentenceEmotion;
+    final sentenceEmoData = _emotionMap[sentenceEmo] ?? _emotionMap['Neutral']!;
+    // 🆕 Dynamic grammar marker line — reflects the FSL grammar rule
+    final sentenceMarker = sentenceEmo == 'Surprise'
+        ? '· question marker: ?'
+        : sentenceEmo == 'Negative'
+        ? '· tone: emphatic'
+        : sentenceEmo == 'Positive'
+        ? '· tone: positive'
+        : '· grammatical marker: none';
     final bottomInset = MediaQuery.of(context).viewPadding.bottom;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
@@ -1448,29 +1477,17 @@ class _TranslateScreenState extends State<TranslateScreen> {
                                     children: [
                                       if (state.displayLanguage == 'eng' ||
                                           state.displayLanguage == 'both')
-                                        Text.rich(
-                                          TextSpan(
-                                            children: [
-                                              for (
-                                                int i = 0;
-                                                i < state.sentence.length;
-                                                i++
-                                              )
-                                                TextSpan(
-                                                  text:
-                                                      '${state.sentence[i]['en']} ',
-                                                  style: TextStyle(
-                                                    fontSize: 22,
-                                                    fontWeight: FontWeight.w800,
-                                                    color:
-                                                        Theme.of(context)
-                                                            .textTheme
-                                                            .bodyLarge
-                                                            ?.color ??
-                                                        AppColors.textDark,
-                                                  ),
-                                                ),
-                                            ],
+                                        // 🆕 Use englishSentence (has punctuation)
+                                        Text(
+                                          state.englishSentence,
+                                          style: TextStyle(
+                                            fontSize: 22,
+                                            fontWeight: FontWeight.w800,
+                                            color:
+                                                Theme.of(
+                                                  context,
+                                                ).textTheme.bodyLarge?.color ??
+                                                AppColors.textDark,
                                           ),
                                         ),
                                       if (state.displayLanguage == 'fil' ||
@@ -1503,6 +1520,8 @@ class _TranslateScreenState extends State<TranslateScreen> {
                                         ),
                                       const SizedBox(height: 10),
                                       if (state.sentence.isNotEmpty)
+                                        // 🆕 Sentence emotion (mode of per-word
+                                        // emotions) + dynamic grammar marker.
                                         Wrap(
                                           spacing: 6,
                                           runSpacing: 4,
@@ -1510,21 +1529,21 @@ class _TranslateScreenState extends State<TranslateScreen> {
                                               WrapCrossAlignment.center,
                                           children: [
                                             Text(
-                                              emoData.$1,
+                                              sentenceEmoData.$1,
                                               style: const TextStyle(
                                                 fontSize: 14,
                                               ),
                                             ),
                                             Text(
-                                              emo,
+                                              sentenceEmo,
                                               style: TextStyle(
                                                 fontSize: 12,
                                                 fontWeight: FontWeight.w700,
-                                                color: emoData.$2,
+                                                color: sentenceEmoData.$2,
                                               ),
                                             ),
-                                            const Text(
-                                              '· grammatical marker: none',
+                                            Text(
+                                              sentenceMarker,
                                               style: AppText.small,
                                             ),
                                           ],

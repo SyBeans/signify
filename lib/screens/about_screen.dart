@@ -168,7 +168,7 @@ class AboutScreen extends StatelessWidget {
               border: Border.all(color: AppColors.green.withOpacity(0.4)),
             ),
             child: const Text(
-              'VERSION 1.4.3',
+              'VERSION 1.4.4',
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w800,
