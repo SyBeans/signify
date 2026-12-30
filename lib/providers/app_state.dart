@@ -47,6 +47,17 @@ class EmergencyAlertEntry {
   }) : time = time ?? DateTime.now();
 }
 
+/// Sentence case for the sentence builder: the first letter is uppercase and
+/// everything after it is lowercase ("GOOD MORNING THANK YOU" -> "Good morning
+/// thank you", "Magandang umaga Salamat" -> "Magandang umaga salamat").
+/// A lone "I" (and I'm / I'll / I'd / I've) stays uppercase.
+String _sentenceCase(String text) {
+  if (text.isEmpty) return text;
+  var t = text.toLowerCase();
+  t = t.replaceAllMapped(RegExp(r"\bi\b"), (_) => 'I');
+  return t[0].toUpperCase() + t.substring(1);
+}
+
 class AppState extends ChangeNotifier {
   final _db = DatabaseService();
 
@@ -110,7 +121,7 @@ class AppState extends ChangeNotifier {
   // WHY? already end with '?' (from displayEnglish) → no '?.' or '?!' added.
   String get englishSentence {
     if (sentence.isEmpty) return '';
-    final base = sentence.map((e) => e['en'] ?? '').join(' ');
+    final base = _sentenceCase(sentence.map((e) => e['en'] ?? '').join(' '));
     if (base.isEmpty) return base;
     if (base.endsWith('?') || base.endsWith('!') || base.endsWith('.')) {
       return base;
@@ -120,7 +131,7 @@ class AppState extends ChangeNotifier {
 
   String get filipinoSentence {
     if (sentence.isEmpty) return '';
-    final base = sentence.map((e) => e['fil'] ?? '').join(' ');
+    final base = _sentenceCase(sentence.map((e) => e['fil'] ?? '').join(' '));
     if (base.isEmpty) return base;
     if (base.endsWith('?') || base.endsWith('!') || base.endsWith('.')) {
       return base;
