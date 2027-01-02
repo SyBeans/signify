@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'theme.dart';
 import 'providers/app_state.dart';
 import 'screens/main_shell.dart'; // <-- Back to MainShell
+import 'screens/onboarding_screen.dart';
 
 void main() {
   runApp(
@@ -39,9 +40,24 @@ class SignifyApp extends StatelessWidget {
               child: child!,
             );
           },
-          home: const MainShell(), // <-- Reverted
+          home: const _StartGate(),
         );
       },
     );
+  }
+}
+
+/// Waits for saved settings, then shows the tutorial on first launch
+/// or the normal app afterwards.
+class _StartGate extends StatelessWidget {
+  const _StartGate();
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    if (!s.settingsLoaded) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    return s.onboardingDone ? const MainShell() : const OnboardingScreen();
   }
 }

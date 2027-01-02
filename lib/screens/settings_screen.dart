@@ -4,6 +4,7 @@ import '../providers/app_state.dart';
 import '../theme.dart';
 import 'emergency_setup_screen.dart';
 import 'about_screen.dart'; // 🆕
+import 'onboarding_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -101,6 +102,17 @@ class SettingsScreen extends StatelessWidget {
           _NavTile(
             title: 'Clear history',
             onTap: () => _showClearHistoryDialog(context, s),
+          ),
+          const SizedBox(height: 10),
+          _NavTile(
+            title: 'Replay tutorial',
+            subtitle: 'How to use Signify',
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => const OnboardingScreen(replay: true),
+              ),
+            ),
           ),
           const SizedBox(height: 10),
           // 🆕 Navigate to About screen

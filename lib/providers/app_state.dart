@@ -62,7 +62,7 @@ class AppState extends ChangeNotifier {
   final _db = DatabaseService();
 
   // Settings defaults
-  String userName = 'Juan Dela Cruz';
+  String userName = ''; // empty until the user sets it
   String displayLanguage = 'both'; // 'eng' | 'both' | 'fil'
   String speechLanguage = 'eng'; // 'eng' | 'fil'
   bool showEmotion = true;
@@ -72,6 +72,13 @@ class AppState extends ChangeNotifier {
   String textSize = 'M'; // 'S' | 'M' | 'L'
   bool includeGps = true;
   bool waitAccurateGps = true;
+
+  // First-launch tutorial + start gate
+  bool settingsLoaded = false;
+  bool onboardingDone = false;
+
+  /// Name used in emergency messages (fallback when no name is set).
+  String get alertName => userName.trim().isEmpty ? 'Someone' : userName.trim();
 
   List<Contact> contacts = [];
   List<TranslationEntry> history = [];
@@ -140,7 +147,10 @@ class AppState extends ChangeNotifier {
   }
 
   AppState() {
-    _loadAllData();
+    _loadAllData().whenComplete(() {
+      settingsLoaded = true;
+      notifyListeners();
+    });
   }
 
   Future<void> _loadAllData() async {
@@ -149,14 +159,15 @@ class AppState extends ChangeNotifier {
     if (savedSettings.isNotEmpty) {
       displayLanguage = savedSettings['displayLanguage'] ?? 'both';
       speechLanguage = savedSettings['speechLanguage'] ?? 'eng';
-      showEmotion = savedSettings['showEmotion'] == 'true';
-      autoSpeak = savedSettings['autoSpeak'] == 'true';
+      showEmotion = (savedSettings['showEmotion'] ?? 'true') == 'true';
+      autoSpeak = (savedSettings['autoSpeak'] ?? 'true') == 'true';
       speechSpeed = savedSettings['speechSpeed'] ?? 'normal';
       darkMode = savedSettings['darkMode'] == 'true';
       textSize = savedSettings['textSize'] ?? 'M';
-      userName = savedSettings['userName'] ?? 'Juan Dela Cruz';
-      includeGps = savedSettings['includeGps'] == 'true';
-      waitAccurateGps = savedSettings['waitAccurateGps'] == 'true';
+      userName = savedSettings['userName'] ?? '';
+      includeGps = (savedSettings['includeGps'] ?? 'true') == 'true';
+      waitAccurateGps = (savedSettings['waitAccurateGps'] ?? 'true') == 'true';
+      onboardingDone = savedSettings['onboardingDone'] == 'true';
     }
 
     // 2. Load History
@@ -164,13 +175,7 @@ class AppState extends ChangeNotifier {
 
     // 3. Load Contacts
     final savedContacts = await _db.getContacts();
-    contacts = savedContacts.isNotEmpty
-        ? savedContacts
-        : [
-            Contact(name: 'Mom', phone: '+63 912 345 6789'),
-            Contact(name: 'Dad', phone: '+63 917 234 5678'),
-            Contact(name: 'Sister', phone: '+63 920 111 2222'),
-          ];
+    contacts = savedContacts; // empty on a fresh install (no fake contacts)
 
     // 4. Load Favorites
     phrasebookFavs = await _db.getPhrasebookFavs();
@@ -382,6 +387,12 @@ class AppState extends ChangeNotifier {
   void setWaitAccurateGps(bool v) {
     waitAccurateGps = v;
     saveSetting('waitAccurateGps', v.toString());
+    notifyListeners();
+  }
+
+  void setOnboardingDone() {
+    onboardingDone = true;
+    saveSetting('onboardingDone', 'true');
     notifyListeners();
   }
 }

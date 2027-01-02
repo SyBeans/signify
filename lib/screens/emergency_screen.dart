@@ -179,7 +179,7 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
           'https://maps.google.com/?q=${position.latitude},${position.longitude}';
     }
 
-    final baseMessage = 'EMERGENCY!\n${state.userName} needs help!';
+    final baseMessage = 'EMERGENCY!\n${state.alertName} needs help!';
     final notePart = note.isNotEmpty ? '\nNote: $note' : '';
     final locationPart = '\nLocation: $locationLink';
     final timePart = '\nTime: ${_timeLabel()}';
@@ -195,8 +195,16 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
       setState(() => _isSending = false);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('❌ No emergency contacts saved!'),
+          SnackBar(
+            content: const Text('❌ No emergency contacts saved!'),
+            action: SnackBarAction(
+              label: 'ADD',
+              textColor: Colors.white,
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const EmergencySetupScreen()),
+              ),
+            ),
             backgroundColor: AppColors.red,
           ),
         );
@@ -277,7 +285,7 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
         ? 'https://maps.google.com/?q=${position.latitude},${position.longitude}'
         : 'GPS Unavailable';
     final message =
-        'EMERGENCY!\n${state.userName} needs help!'
+        'EMERGENCY!\n${state.alertName} needs help!'
         '${note.isNotEmpty ? '\nNote: $note' : ''}'
         '\nLocation: $locationLink'
         '\nTime: ${_timeLabel()}';
@@ -447,7 +455,7 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                   border: Border.all(color: AppColors.border),
                 ),
                 child: Text(
-                  'EMERGENCY!\n${state.userName} needs help!'
+                  'EMERGENCY!\n${state.alertName} needs help!'
                   '${note.isNotEmpty ? '\nNote: $note' : ''}'
                   '\nLocation: https://maps.google.com/?q=...',
                   style: const TextStyle(fontSize: 12, height: 1.35),
@@ -601,6 +609,53 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                 child: ListView(
                   padding: const EdgeInsets.all(20),
                   children: [
+                    // ── No contacts yet: tap to add ──
+                    if (state.contacts.isEmpty) ...[
+                      InkWell(
+                        borderRadius: BorderRadius.circular(14),
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const EmergencySetupScreen(),
+                          ),
+                        ),
+                        child: Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: AppColors.orange.withOpacity(0.15),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: AppColors.orange),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.person_add_alt_1,
+                                color: AppColors.orange,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  'No emergency contacts yet. Tap to add.',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 13,
+                                    color: Theme.of(
+                                      context,
+                                    ).textTheme.bodyLarge?.color,
+                                  ),
+                                ),
+                              ),
+                              const Icon(
+                                Icons.chevron_right,
+                                color: AppColors.orange,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+
                     // ── Big alert card ──
                     Material(
                       color: isDark ? AppColors.navyLight : AppColors.navy,
