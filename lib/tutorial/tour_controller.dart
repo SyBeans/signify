@@ -16,6 +16,12 @@ class TourController extends ChangeNotifier {
 
   Completer<void>? _phrasebookSpeakCompleter;
 
+  // 🆕 Translate camera loading state — set by TranslateScreen when it
+  //    starts/stops loading the camera. Overlay replaces tooltip buttons
+  //    with spinners while this is true (and the step is on Translate).
+  bool _translateCameraLoading = false;
+  bool get translateCameraLoading => _translateCameraLoading;
+
   bool get isActive => _isActive;
   int get stepIndex => _stepIndex;
   int get totalSteps => _steps.length;
@@ -36,6 +42,15 @@ class TourController extends ChangeNotifier {
   void notifyPhrasebookSpeak() {
     _phrasebookSpeakCompleter?.complete();
     _phrasebookSpeakCompleter = null;
+  }
+
+  /// 🆕 Called by TranslateScreen when the camera starts/stops loading.
+  /// Only notifies if the value actually changed (avoids rebuild churn).
+  void setTranslateCameraLoading(bool loading) {
+    if (_translateCameraLoading != loading) {
+      _translateCameraLoading = loading;
+      notifyListeners();
+    }
   }
 
   void start(List<TourStep> steps) {
@@ -96,16 +111,11 @@ class TourController extends ChangeNotifier {
     _isTransitioning = true;
     notifyListeners();
 
-    // Switch tab if needed
     if (step.targetTab != null && step.targetTab != _currentTab) {
       _goToTab?.call(step.targetTab!);
       await Future.delayed(const Duration(milliseconds: 300));
     }
 
-    // 🆕 Auto-scroll to bring the target into view — works for any
-    //    Scrollable ancestor (Settings, Phrasebook, History, etc.).
-    //    Tries up to 3× in case the target hasn't been laid out yet
-    //    (e.g. just after a tab switch).
     await WidgetsBinding.instance.endOfFrame;
 
     for (int scrollTry = 0; scrollTry < 3; scrollTry++) {
@@ -115,24 +125,21 @@ class TourController extends ChangeNotifier {
           await Scrollable.ensureVisible(
             ctx,
             duration: const Duration(milliseconds: 350),
-            alignment: 0.5, // center vertically in the viewport
+            alignment: 0.5,
             curve: Curves.easeOut,
           );
           await Future.delayed(const Duration(milliseconds: 150));
           break;
         } catch (_) {
-          // Target is not inside a Scrollable — measure directly
           break;
         }
       }
-      // Target not built yet — wait, then retry
       await Future.delayed(const Duration(milliseconds: 200));
     }
 
     await WidgetsBinding.instance.endOfFrame;
     await Future.delayed(const Duration(milliseconds: 80));
 
-    // Measure with retries
     Rect? rect;
     for (int attempt = 0; attempt < 10; attempt++) {
       final box =

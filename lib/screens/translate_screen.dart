@@ -17,47 +17,30 @@ import '../services/emotion_model_service.dart';
 import '../services/engineered_features.dart';
 import '../services/tts_service.dart';
 import '../theme.dart';
+import '../tutorial/tour_controller.dart';
 import '../tutorial/tour_keys.dart';
 import '../widgets/landmark_painter.dart';
 import '../utils/sign_mapping.dart';
 
-// 🆕 FPS backports from plugin_test
 const int kUIThrottleMs = 80;
 
-// 🆕 Ghost-hand filter + hand confidence (values validated in plugin_test)
 const double kHandDetectionConfidence = 0.45;
 const double kGhostMinSpan = 0.03;
 const double kGhostMinRatio = 0.5;
 const double kGhostMaxRatio = 2.0;
 const int kGhostConfirmFrames = 3;
 
-// 🆕 Back-camera hands mapping. TESTED on device: false = unmirrored
-// (lx = 1 - lm.y) is correct for the back camera; true (mirrored) breaks signs.
 const bool kMirrorBackCameraHands = false;
-
-// 🆕 Move-closer warning: hand x-span below this shows the banner.
 const double kMinHandSpan = 0.12;
-
-// 🖐️ Hand dots on screen: FPS < kFullHandMinFps → 6 points
-// (wrist + fingertips). FPS ≥ kFullHandMinFps → all 21 points.
 const double kFullHandMinFps = 20.0;
 
-// 🆕 Back-camera zoom — compensates the back camera's wider FOV
-// (back ~70° vs front ~55°). 1.3x ≈ front FOV match. Front cam is fixed 1.0x.
-// The app ALWAYS runs at ResolutionPreset.low — LOW matches the webcam training
-// FOV (4:3) and gives the highest FPS on the TECNO. Zoom replaces the old
-// LOW/MED/HIGH resolution picker (which was useless — MED/HIGH were slower AND
-// changed the FOV by cropping the sensor).
 const double kBackCamZoom = 1.0;
 const List<double> kBackCamZoomSteps = [1.0, 1.3, 1.5, 1.8, 2.2, 2.6, 3.0];
 
-// 🆕 Sign vote / commit constants — ported from plugin_test (faster).
-// REST still needs the FULL window (5/5) to block — see _updateSignStream.
 const int kSignVoteWindow = 5;
 const int kSignStableVoteCount = 3;
 const int kSignCooldownMs = 800;
 
-// 🆕 Emotion smoothing window — 3 votes (much faster flip than the old 8).
 const int kEmotionSmoothingLen = 3;
 
 List<double> _extractFaceCropInBackground(Map<String, dynamic> data) {
@@ -120,7 +103,6 @@ class _TranslateScreenState extends State<TranslateScreen> {
   List<CameraDescription> _cameras = [];
   int _cameraIndex = 0;
 
-  // 🆕 Back-camera zoom state (front is always 1.0x)
   double _backZoom = kBackCamZoom;
   double _zoomNow = 1.0;
   double _minZoom = 1.0;
@@ -156,22 +138,15 @@ class _TranslateScreenState extends State<TranslateScreen> {
   int _restBlockedCount = 0;
   int _lastUIUpdateMs = 0;
 
-  // 🆕 Ghost-hand filter state
   int _secondOkStreak = 0;
   int _secondMissStreak = 0;
   bool _secondHandActive = false;
 
-  // 🆕 Move-closer warning (set in _handSub listener, read by build)
   double _lastHandSpan = 0.0;
   bool _handTooSmall = false;
 
-  // 🆕 Brightness of the last 48×48 face crop (mean luminance 0..1).
-  // 0.3–0.7 = good light, <0.3 = too dark (emotion unreliable),
-  // >0.7 = overexposed. Shown in the detect-chips row (last chip).
   double _lastBrightness = 0.0;
 
-  // 🆕 Torch (camera LED flashlight) toggle — chip beside zoom + burger menu.
-  // Typically only works on the back camera (front cams rarely have a flash).
   bool _torchOn = false;
 
   List<MapEntry<String, double>> _topPredictions = [];
@@ -191,10 +166,8 @@ class _TranslateScreenState extends State<TranslateScreen> {
   bool get _cameraReady =>
       _controller != null && _controller!.value.isInitialized;
 
-  // 🆕 FPS-based hand dot count: <20 FPS = 6 dots, ≥20 FPS = 21 dots.
   bool get _showFullHandPts => _fps >= kFullHandMinFps;
 
-  // 🆕 Always LOW resolution (best FPS + matches training FOV).
   int get _rawFrameSkipMod => 1;
   bool get _alternateMediaPipe => true;
   int get _effectiveEmotionSkip => 5;
@@ -206,7 +179,6 @@ class _TranslateScreenState extends State<TranslateScreen> {
     if (widget.isActive) _startCamera();
   }
 
-  // Distance from wrist (0) to middle-finger base (9) — a rough hand size.
   double _handSpan(List<dynamic> lm) {
     final double dx = lm[0].x - lm[9].x;
     final double dy = lm[0].y - lm[9].y;
@@ -256,107 +228,117 @@ class _TranslateScreenState extends State<TranslateScreen> {
 
   Future<void> _openCamera() async {
     if (_cameras.isEmpty) return;
+
+    // Tour: tell the overlay the camera is loading — replaces tooltip buttons
+    // with spinners until ready.
+    _notifyTourCameraLoading(true);
+
     try {
-      await _controller?.dispose();
-    } catch (_) {}
-    _controller = null;
-    _controller = CameraController(
-      _cameras[_cameraIndex],
-      ResolutionPreset.low,
-      enableAudio: false,
-    );
-    try {
-      await _controller!.initialize();
-    } catch (e) {
-      return;
-    }
+      try {
+        await _controller?.dispose();
+      } catch (_) {}
+      _controller = null;
+      _controller = CameraController(
+        _cameras[_cameraIndex],
+        ResolutionPreset.low,
+        enableAudio: false,
+      );
+      try {
+        await _controller!.initialize();
+      } catch (e) {
+        return;
+      }
 
-    _torchOn = false;
+      _torchOn = false;
 
-    await _applyBackZoom();
+      await _applyBackZoom();
 
-    _faceDetector ??= await FaceDetector.create();
-    _handPlugin ??= HandLandmarkerPlugin.create(
-      numHands: 2,
-      minHandDetectionConfidence: kHandDetectionConfidence,
-      delegate: HandLandmarkerDelegate.gpu,
-    );
+      _faceDetector ??= await FaceDetector.create();
+      _handPlugin ??= HandLandmarkerPlugin.create(
+        numHands: 2,
+        minHandDetectionConfidence: kHandDetectionConfidence,
+        delegate: HandLandmarkerDelegate.gpu,
+      );
 
-    _handSub ??= _handPlugin!.landmarkStream.listen((hands) {
-      final lms = <LandmarkPoint>[];
-      if (hands.isNotEmpty) {
-        final h0 = hands[0].landmarks;
-        for (final lm in h0) {
-          lms.add(LandmarkPoint(lm.x, lm.y, lm.z));
-        }
+      _handSub ??= _handPlugin!.landmarkStream.listen((hands) {
+        final lms = <LandmarkPoint>[];
+        if (hands.isNotEmpty) {
+          final h0 = hands[0].landmarks;
+          for (final lm in h0) {
+            lms.add(LandmarkPoint(lm.x, lm.y, lm.z));
+          }
 
-        bool addSecond = false;
-        if (hands.length > 1) {
-          final h1 = hands[1].landmarks;
-          final double dx = h0[0].x - h1[0].x;
-          final double dy = h0[0].y - h1[0].y;
-          final double dist = math.sqrt(dx * dx + dy * dy);
+          bool addSecond = false;
+          if (hands.length > 1) {
+            final h1 = hands[1].landmarks;
+            final double dx = h0[0].x - h1[0].x;
+            final double dy = h0[0].y - h1[0].y;
+            final double dist = math.sqrt(dx * dx + dy * dy);
 
-          final double s0 = _handSpan(h0);
-          final double s1 = _handSpan(h1);
-          final double ratio = (s0 > 0 && s1 > 0) ? s1 / s0 : 0.0;
-          final bool ok =
-              dist > 0.12 &&
-              s1 > kGhostMinSpan &&
-              ratio > kGhostMinRatio &&
-              ratio < kGhostMaxRatio;
-          if (ok) {
-            _secondOkStreak++;
-            _secondMissStreak = 0;
+            final double s0 = _handSpan(h0);
+            final double s1 = _handSpan(h1);
+            final double ratio = (s0 > 0 && s1 > 0) ? s1 / s0 : 0.0;
+            final bool ok =
+                dist > 0.12 &&
+                s1 > kGhostMinSpan &&
+                ratio > kGhostMinRatio &&
+                ratio < kGhostMaxRatio;
+            if (ok) {
+              _secondOkStreak++;
+              _secondMissStreak = 0;
+            } else {
+              _secondMissStreak++;
+              _secondOkStreak = 0;
+            }
+            if (!_secondHandActive && _secondOkStreak >= kGhostConfirmFrames) {
+              _secondHandActive = true;
+            }
+            if (_secondHandActive && _secondMissStreak >= kGhostConfirmFrames) {
+              _secondHandActive = false;
+            }
+            addSecond = _secondHandActive && dist > 0.12;
           } else {
             _secondMissStreak++;
             _secondOkStreak = 0;
+            if (_secondMissStreak >= kGhostConfirmFrames) {
+              _secondHandActive = false;
+            }
           }
-          if (!_secondHandActive && _secondOkStreak >= kGhostConfirmFrames) {
-            _secondHandActive = true;
+
+          if (addSecond) {
+            for (final lm in hands[1].landmarks) {
+              lms.add(LandmarkPoint(lm.x, lm.y, lm.z));
+            }
           }
-          if (_secondHandActive && _secondMissStreak >= kGhostConfirmFrames) {
-            _secondHandActive = false;
-          }
-          addSecond = _secondHandActive && dist > 0.12;
         } else {
-          _secondMissStreak++;
           _secondOkStreak = 0;
-          if (_secondMissStreak >= kGhostConfirmFrames) {
-            _secondHandActive = false;
-          }
+          _secondMissStreak = 0;
+          _secondHandActive = false;
         }
+        _handLandmarks = lms;
 
-        if (addSecond) {
-          for (final lm in hands[1].landmarks) {
-            lms.add(LandmarkPoint(lm.x, lm.y, lm.z));
-          }
+        if (lms.length >= 21) {
+          final xs = lms.map((l) => l.x).toList();
+          final span =
+              xs.reduce((a, b) => a > b ? a : b) -
+              xs.reduce((a, b) => a < b ? a : b);
+          _lastHandSpan = span;
+          _handTooSmall = span < kMinHandSpan;
+        } else {
+          _lastHandSpan = 0;
+          _handTooSmall = false;
         }
-      } else {
-        _secondOkStreak = 0;
-        _secondMissStreak = 0;
-        _secondHandActive = false;
-      }
-      _handLandmarks = lms;
+      });
 
-      if (lms.length >= 21) {
-        final xs = lms.map((l) => l.x).toList();
-        final span =
-            xs.reduce((a, b) => a > b ? a : b) -
-            xs.reduce((a, b) => a < b ? a : b);
-        _lastHandSpan = span;
-        _handTooSmall = span < kMinHandSpan;
-      } else {
-        _lastHandSpan = 0;
-        _handTooSmall = false;
-      }
-    });
-
-    if (mounted) setState(() => _isSwitching = false);
-    _controller!.startImageStream(_processFrame);
+      if (mounted) setState(() => _isSwitching = false);
+      _controller!.startImageStream(_processFrame);
+    } finally {
+      _notifyTourCameraLoading(false);
+    }
   }
 
   Future<void> _stopCamera() async {
+    _notifyTourCameraLoading(false);
     try {
       await _controller?.stopImageStream();
     } catch (_) {}
@@ -368,6 +350,13 @@ class _TranslateScreenState extends State<TranslateScreen> {
     _handLandmarks = [];
     _fps = 0;
     if (mounted) setState(() {});
+  }
+
+  void _notifyTourCameraLoading(bool loading) {
+    if (!mounted) return;
+    try {
+      context.read<TourController>().setTranslateCameraLoading(loading);
+    } catch (_) {}
   }
 
   Future<void> _processFrame(CameraImage image) async {
@@ -1098,12 +1087,13 @@ class _TranslateScreenState extends State<TranslateScreen> {
                   spacing: 8,
                   runSpacing: 6,
                   children: [
-                    // 🆕 Tour target — HAND chip
+                    // tour target — HAND chip
                     _detectChip(
                       'HAND',
                       _handDetected,
                       key: TourKeys.translateHandChip,
                     ),
+                    // tour target — FACE chip
                     _detectChip(
                       'FACE',
                       _faceDetected,
@@ -1190,7 +1180,7 @@ class _TranslateScreenState extends State<TranslateScreen> {
             Expanded(
               flex: 5,
               child: Container(
-                // 🆕 Tour target — camera preview
+                // tour target — camera preview
                 key: TourKeys.translateCameraPreview,
                 margin: const EdgeInsets.symmetric(horizontal: 20),
                 decoration: BoxDecoration(
@@ -1281,7 +1271,7 @@ class _TranslateScreenState extends State<TranslateScreen> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: Row(
-                // 🆕 Tour target — prediction chips
+                // tour target — prediction chips
                 key: TourKeys.translatePredictionChips,
                 children: [
                   if (_topPredictions.isNotEmpty) ...[
@@ -1359,7 +1349,7 @@ class _TranslateScreenState extends State<TranslateScreen> {
             Expanded(
               flex: 6,
               child: Container(
-                // 🆕 Tour target — sentence builder
+                // tour target — sentence builder
                 key: TourKeys.translateSentenceBuilder,
                 width: double.infinity,
                 decoration: BoxDecoration(
@@ -1553,7 +1543,7 @@ class _TranslateScreenState extends State<TranslateScreen> {
                         const SizedBox(width: 8),
                         Expanded(
                           child: FilledButton.icon(
-                            // 🆕 Tour target — Speak button
+                            // tour target — Speak button
                             key: TourKeys.translateSpeakButton,
                             style: FilledButton.styleFrom(
                               backgroundColor: AppColors.navy,
@@ -1591,7 +1581,7 @@ class _TranslateScreenState extends State<TranslateScreen> {
                           Icons.save_outlined,
                           AppColors.blue,
                           bg: AppColors.blueSoft,
-                          // 🆕 Tour target — Save button
+                          // tour target — Save button
                           key: TourKeys.translateSaveButton,
                           onTap: () async {
                             if (state.sentence.isEmpty) return;
@@ -1644,8 +1634,6 @@ class _TranslateScreenState extends State<TranslateScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // 🆕 Spinner instead of a static icon — makes the highlight
-              //    on the camera preview feel alive while the camera loads.
               SizedBox(
                 width: 32,
                 height: 32,
@@ -1683,7 +1671,6 @@ class _TranslateScreenState extends State<TranslateScreen> {
     child: _miniChip(child: child),
   );
 
-  // 🆕 `key` param so the HAND chip can be a tour target
   Widget _detectChip(String label, bool active, {Key? key}) => Container(
     key: key,
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -1752,7 +1739,6 @@ class _TranslateScreenState extends State<TranslateScreen> {
     ),
   );
 
-  // 🆕 `key` param so buttons can be tour targets
   Widget _iconBtn(
     IconData icon,
     Color color, {

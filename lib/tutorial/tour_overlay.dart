@@ -58,82 +58,82 @@ class _TourOverlayState extends State<_TourOverlay>
 
     if (step == null) return const SizedBox.shrink();
 
-    // 🆕 During transition (tab switch / scroll / measure) — show a proper
-    //    loading state (spinner + text + Skip) instead of a dim blank screen.
-    //    Fixes the "frozen" look while Translate screen is opening.
+    // Transition (tab switch / scroll / measure) — full "Loading…" state.
+    // Wrapped in Material so the "Loading…" Text gets the theme style
+    // (without this, Flutter shows a yellow double-underline in debug).
     if (hole == null || hole.isEmpty || tc.isTransitioning) {
       return Positioned.fill(
-        child: Stack(
-          children: [
-            // Full-screen barrier — blocks taps to the underlying UI
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () {},
-              child: Container(color: Colors.black54),
-            ),
-            // Loading spinner + text (visual only — no interaction)
-            IgnorePointer(
-              child: Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const SizedBox(
-                      width: 40,
-                      height: 40,
-                      child: CircularProgressIndicator(
-                        color: _highlight,
-                        strokeWidth: 3,
+        child: Material(
+          color: Colors.transparent,
+          child: Stack(
+            children: [
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () {},
+                child: Container(color: Colors.black54),
+              ),
+              IgnorePointer(
+                child: Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const SizedBox(
+                        width: 40,
+                        height: 40,
+                        child: CircularProgressIndicator(
+                          color: _highlight,
+                          strokeWidth: 3,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      lang == 'fil'
-                          ? 'Naglo-load…'
-                          : lang == 'eng'
-                          ? 'Loading…'
-                          : 'Loading… · Naglo-load…',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
+                      const SizedBox(height: 16),
+                      Text(
+                        lang == 'fil'
+                            ? 'Naglo-load…'
+                            : lang == 'eng'
+                            ? 'Loading…'
+                            : 'Loading… · Naglo-load…',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-            ),
-            // Skip tour — so the user isn't stuck if a target ever hangs
-            Positioned(
-              top: 0,
-              right: 0,
-              child: SafeArea(
-                bottom: false,
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: TextButton(
-                    onPressed: tc.skip,
-                    style: TextButton.styleFrom(
-                      backgroundColor: Colors.black54,
-                      foregroundColor: Colors.white70,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 8,
+              Positioned(
+                top: 0,
+                right: 0,
+                child: SafeArea(
+                  bottom: false,
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: TextButton(
+                      onPressed: tc.skip,
+                      style: TextButton.styleFrom(
+                        backgroundColor: Colors.black54,
+                        foregroundColor: Colors.white70,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 8,
+                        ),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
-                      minimumSize: Size.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                    child: const Text(
-                      'Skip tour',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
+                      child: const Text(
+                        'Skip tour',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       );
     }
@@ -170,7 +170,6 @@ class _TourOverlayState extends State<_TourOverlay>
       ),
     ];
 
-    // Non-interactive → block taps through the hole (can't accidentally tap)
     if (!step.interactive) {
       barriers.add(
         Positioned.fromRect(
@@ -184,7 +183,6 @@ class _TourOverlayState extends State<_TourOverlay>
       );
     }
 
-    // Pulse border — green, animated, doesn't absorb taps
     final pulseBorder = Positioned.fromRect(
       rect: hole,
       child: IgnorePointer(
@@ -279,6 +277,11 @@ class _TourOverlayState extends State<_TourOverlay>
     final stepNum = tc.stepIndex + 1;
     final total = tc.totalSteps;
 
+    // 🆕 Translate camera loading → replace Skip + footer buttons with
+    //    spinners (non-clickable) so the user doesn't accidentally advance
+    //    steps while the camera is still initializing.
+    final translateLoading = tc.translateCameraLoading && step.targetTab == 2;
+
     final cardBg = isDark ? AppColors.navyLight : AppColors.card;
     final titleColor = isDark ? Colors.white : AppColors.textDark;
     final bodyColor = isDark ? Colors.white70 : AppColors.textSoft;
@@ -302,6 +305,7 @@ class _TourOverlayState extends State<_TourOverlay>
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
+            // Header — progress badge + (Skip button OR spinner)
             Padding(
               padding: const EdgeInsets.fromLTRB(14, 10, 6, 0),
               child: Row(
@@ -325,37 +329,72 @@ class _TourOverlayState extends State<_TourOverlay>
                     ),
                   ),
                   const Spacer(),
-                  TextButton(
-                    onPressed: tc.skip,
-                    style: TextButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
+                  if (translateLoading)
+                    // 🆕 Spinner replaces Skip on Translate while loading
+                    const Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 6,
                       ),
-                      minimumSize: Size.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                    child: const Text(
-                      'Skip',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: AppColors.grey,
-                        fontWeight: FontWeight.w700,
+                      child: SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          color: _highlight,
+                          strokeWidth: 2,
+                        ),
+                      ),
+                    )
+                  else
+                    TextButton(
+                      onPressed: tc.skip,
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      child: const Text(
+                        'Skip',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: AppColors.grey,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
-                  ),
                 ],
               ),
             ),
+            // Title
             Padding(
               padding: const EdgeInsets.fromLTRB(14, 4, 14, 6),
               child: _titleText(lang, step, titleColor),
             ),
+            // Body
             Padding(
               padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
               child: _bodyText(lang, step, bodyColor),
             ),
-            if (isInteractive)
+            // Footer — (spinner) OR (tap hint) OR (Back + Next)
+            if (translateLoading)
+              // 🆕 Spinner replaces the whole footer on Translate while loading
+              const Padding(
+                padding: EdgeInsets.fromLTRB(14, 0, 14, 14),
+                child: Center(
+                  child: SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(
+                      color: _highlight,
+                      strokeWidth: 2,
+                    ),
+                  ),
+                ),
+              )
+            else if (isInteractive)
               Padding(
                 padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
                 child: Container(
