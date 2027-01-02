@@ -248,10 +248,12 @@ final List<TourStep> basicTourSteps = [
     targetTab: 1,
     interactive: true,
     waitForSetupClose: true,
-    titleEn: 'Save',
-    titleFil: 'I-save',
-    bodyEn: 'Tap Save to apply — returns to the Emergency screen.',
-    bodyFil: 'Pindutin ang Save para i-apply — babalik sa Emergency screen.',
+    titleEn: 'Save (optional)',
+    titleFil: 'I-save (opsyonal)',
+    bodyEn:
+        'Tap Save to close and continue the tour. You can add your name and contacts any time from Settings → Emergency Setup.',
+    bodyFil:
+        'Pindutin ang Save para isara at magpatuloy sa tour. Maaari mong idagdag ang pangalan at contacts anumang oras mula sa Settings → Emergency Setup.',
   ),
   // 22 — interactive: Settings tab
   TourStep(
