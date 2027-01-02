@@ -514,6 +514,7 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
         bottom: false,
         child: Column(
           children: [
+            // ── Red top banner ──
             Container(
               width: double.infinity,
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
@@ -580,6 +581,8 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                 ],
               ),
             ),
+
+            // ── Content ──
             Expanded(
               child: Container(
                 decoration: BoxDecoration(
@@ -591,6 +594,7 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                 child: ListView(
                   padding: const EdgeInsets.all(20),
                   children: [
+                    // ── No contacts yet: tap to add ──
                     if (state.contacts.isEmpty) ...[
                       InkWell(
                         borderRadius: BorderRadius.circular(14),
@@ -637,7 +641,7 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                       const SizedBox(height: 10),
                     ],
 
-                    // ── Big alert card ── 🆕 Tour target
+                    // ── Big alert card ── 🆕 tour target
                     Material(
                       key: TourKeys.emergencySendCard,
                       color: isDark ? AppColors.navyLight : AppColors.navy,
@@ -708,7 +712,9 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                     ),
                     const SizedBox(height: 10),
 
+                    // ── Share the alert through any app ── 🆕 tour target
                     OutlinedButton.icon(
+                      key: TourKeys.emergencyShareButton,
                       style: OutlinedButton.styleFrom(
                         foregroundColor: AppColors.red,
                         side: const BorderSide(color: AppColors.red),
@@ -732,6 +738,7 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                     ),
                     const SizedBox(height: 12),
 
+                    // ── Optional note ──
                     const Text(
                       'NOTE (OPTIONAL)',
                       style: TextStyle(
@@ -789,6 +796,7 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                     ),
                     const SizedBox(height: 12),
 
+                    // ── GPS status ──
                     Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
@@ -862,6 +870,7 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                     ),
                     const SizedBox(height: 16),
 
+                    // ── Contacts ──
                     Row(
                       children: state.contacts.map((c) {
                         final initial = c.name.isNotEmpty
@@ -944,6 +953,7 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                     ),
                     const SizedBox(height: 12),
 
+                    // ── Alert history button ──
                     InkWell(
                       borderRadius: BorderRadius.circular(14),
                       onTap: () => Navigator.push(

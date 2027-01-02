@@ -291,7 +291,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               Icon(Icons.pan_tool_outlined, color: AppColors.grey),
               SizedBox(width: 8),
               Text(
-                '3 s',
+                '10 s',
                 style: TextStyle(
                   fontWeight: FontWeight.w800,
                   color: AppColors.textSoft,
@@ -578,8 +578,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         _emotionArt(),
         'Your face sets the ending',
         'Ang mukha mo ang magpapasya sa dulo',
-        'Surprised = ?   Upset = !   Happy or calm = .\nHands down for 3 seconds saves the sentence.',
-        'Gulat = ?   Malungkot o galit = !   Masaya o kalmado = .\nIbaba ang kamay ng 3 segundo para ma-save.',
+        'Surprised = ?   Upset = !   Happy or calm = .\nHands down for 10 seconds saves the sentence.',
+        'Gulat = ?   Malungkot o galit = !   Masaya o kalmado = .\nIbaba ang kamay ng 10 segundo para ma-save.',
       ),
       _pageBody(
         lang,
