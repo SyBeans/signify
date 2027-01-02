@@ -1,7 +1,7 @@
 import 'tour_keys.dart';
 import 'tour_step.dart';
 
-/// Basic first-launch tour (15 steps, ~10–12 minutes).
+/// First-launch tour (26 steps, ~8–12 minutes).
 /// Runs AFTER the 7-card onboarding finishes.
 /// Order: Home → Translate → Phrasebook → Emergency → Settings → Done.
 final List<TourStep> basicTourSteps = [
@@ -39,7 +39,19 @@ final List<TourStep> basicTourSteps = [
     bodyEn: 'Green = the camera sees your hand.',
     bodyFil: 'Berde = nakikita ng camera ang kamay mo.',
   ),
-  // 4 — predictions
+  // 4 — FACE chip (NEW)
+  TourStep(
+    id: 'translate_face_chip',
+    targetKey: TourKeys.translateFaceChip,
+    targetTab: 2,
+    titleEn: 'FACE indicator',
+    titleFil: 'FACE indicator',
+    bodyEn:
+        'Green = face is detected. This is used for emotion — your face sets the sentence punctuation.',
+    bodyFil:
+        'Berde = nakikita ang mukha mo. Ito ang ginagamit para sa emotion — ang mukha mo ang nagtatakda ng punctuation ng pangungusap.',
+  ),
+  // 5 — predictions
   TourStep(
     id: 'translate_predictions',
     targetKey: TourKeys.translatePredictionChips,
@@ -49,7 +61,7 @@ final List<TourStep> basicTourSteps = [
     bodyEn: "The model's top 3 guesses with confidence.",
     bodyFil: 'Nangungunang 3 hula ng modelo at kumpiyansa.',
   ),
-  // 5 — sentence builder
+  // 6 — sentence builder
   TourStep(
     id: 'translate_sentence',
     targetKey: TourKeys.translateSentenceBuilder,
@@ -61,7 +73,7 @@ final List<TourStep> basicTourSteps = [
     bodyFil:
         'Bawat sign na ginagawa mo ay may idinadagdag na salita dito. Ibaba ang kamay ng 10 segundo para awtomatikong ma-save.',
   ),
-  // 6 — Speak
+  // 7 — Speak
   TourStep(
     id: 'translate_speak',
     targetKey: TourKeys.translateSpeakButton,
@@ -71,7 +83,7 @@ final List<TourStep> basicTourSteps = [
     bodyEn: 'Tap to hear the full sentence read aloud.',
     bodyFil: 'Pindutin para marinig ang buong pangungusap.',
   ),
-  // 7 — Save
+  // 8 — Save
   TourStep(
     id: 'translate_save',
     targetKey: TourKeys.translateSaveButton,
@@ -82,7 +94,7 @@ final List<TourStep> basicTourSteps = [
     bodyFil:
         'I-save agad sa History — hindi na kailangang maghintay sa auto-save.',
   ),
-  // 8 — interactive: Phrasebook tab
+  // 9 — interactive: Phrasebook tab
   TourStep(
     id: 'nav_phrasebook',
     targetKey: TourKeys.navItem3,
@@ -95,7 +107,7 @@ final List<TourStep> basicTourSteps = [
     bodyFil:
         'Pindutin para makita ang mga handang parirala para sa karaniwang sitwasyon.',
   ),
-  // 9 — interactive: tap a speak button on phrasebook
+  // 10 — interactive: tap a speak button on phrasebook
   TourStep(
     id: 'phrasebook_speak',
     targetKey: TourKeys.phrasebookSpeakButton,
@@ -107,7 +119,7 @@ final List<TourStep> basicTourSteps = [
     bodyFil:
         'Pindutin ang kahit anong ▶ button para marinig ang pariralang iyon.',
   ),
-  // 10 — interactive: Emergency tab
+  // 11 — interactive: Emergency tab
   TourStep(
     id: 'nav_emergency',
     targetKey: TourKeys.navItem1,
@@ -119,7 +131,7 @@ final List<TourStep> basicTourSteps = [
     bodyEn: 'Tap to send an emergency alert to your contacts.',
     bodyFil: 'Pindutin para magpadala ng emergency alert sa mga contact mo.',
   ),
-  // 11 — Send card
+  // 12 — Send card
   TourStep(
     id: 'emergency_send',
     targetKey: TourKeys.emergencySendCard,
@@ -131,7 +143,7 @@ final List<TourStep> basicTourSteps = [
     bodyFil:
         'Isang pindot: SMS kasama ang pangalan, lokasyon, at note sa mga naka-save na contact.',
   ),
-  // 12 — Share via app
+  // 13 — Share via app
   TourStep(
     id: 'emergency_share',
     targetKey: TourKeys.emergencyShareButton,
@@ -143,7 +155,7 @@ final List<TourStep> basicTourSteps = [
     bodyFil:
         'Kung nabigo ang SMS o walang load, ipadala ang parehong alert sa Messenger, WhatsApp, o kahit anong app. Kailangan ng mobile data o Wi-Fi.',
   ),
-  // 13 — interactive: Settings tab
+  // 14 — interactive: Settings tab
   TourStep(
     id: 'nav_settings',
     targetKey: TourKeys.navItem4,
@@ -157,7 +169,31 @@ final List<TourStep> basicTourSteps = [
     bodyFil:
         'Pindutin para buksan ang settings — language, emergency setup, dark mode, at iba pa.',
   ),
-  // 14 — Emergency Setup tile
+  // 15 — Display language
+  TourStep(
+    id: 'settings_display_language',
+    targetKey: TourKeys.settingsDisplayLanguage,
+    targetTab: 4,
+    titleEn: 'Display language',
+    titleFil: 'Wika sa screen',
+    bodyEn:
+        'Choose the language shown on screen: English, Filipino, or Both. Applies to the sentence builder, labels, and tooltips.',
+    bodyFil:
+        'Piliin ang wikang makikita sa screen: English, Filipino, o Both. Nalalapat sa sentence builder, labels, at tooltips.',
+  ),
+  // 16 — Speech language
+  TourStep(
+    id: 'settings_speech_language',
+    targetKey: TourKeys.settingsSpeechLanguage,
+    targetTab: 4,
+    titleEn: 'Speech language',
+    titleFil: 'Wika ng boses',
+    bodyEn:
+        'The voice used by Speak. Can be different from the display language.',
+    bodyFil:
+        'Ang boses na ginagamit ng Speak. Maaaring iba sa wikang nakikita sa screen.',
+  ),
+  // 17 — Emergency Setup
   TourStep(
     id: 'settings_emergency_setup',
     targetKey: TourKeys.settingsEmergencySetup,
@@ -169,7 +205,96 @@ final List<TourStep> basicTourSteps = [
     bodyFil:
         'Idagdag ang pangalan (makikita sa SMS), hanggang 3 emergency contacts, at GPS options para sa alerts.',
   ),
-  // 15 — Done
+  // 18 — Show emotion
+  TourStep(
+    id: 'settings_show_emotion',
+    targetKey: TourKeys.settingsShowEmotion,
+    targetTab: 4,
+    titleEn: 'Show emotion',
+    titleFil: 'Ipakita ang emotion',
+    bodyEn:
+        'Turn face emotion detection on or off. When on, your face sets the sentence punctuation: ? for surprise, ! for negative, . for neutral.',
+    bodyFil:
+        'I-on o i-off ang face emotion detection. Kapag on, ang mukha mo ang nagtatakda ng punctuation: ? para sa gulat, ! para sa negatibo, . para sa neutral.',
+  ),
+  // 19 — Auto-speak
+  TourStep(
+    id: 'settings_auto_speak',
+    targetKey: TourKeys.settingsAutoSpeak,
+    targetTab: 4,
+    titleEn: 'Auto-speak',
+    titleFil: 'Auto-speak',
+    bodyEn:
+        'Automatically read each new sign aloud the moment it commits to the sentence.',
+    bodyFil:
+        'Awtomatikong binabasa ang bawat bagong sign pagka-commit nito sa pangungusap.',
+  ),
+  // 20 — Speech speed
+  TourStep(
+    id: 'settings_speech_speed',
+    targetKey: TourKeys.settingsSpeechSpeed,
+    targetTab: 4,
+    titleEn: 'Speech speed',
+    titleFil: 'Bilis ng pagsasalita',
+    bodyEn: 'Adjust how fast the voice speaks: Slow, Normal, or Fast.',
+    bodyFil: 'I-adjust ang bilis ng boses: Slow, Normal, o Fast.',
+  ),
+  // 21 — Dark mode
+  TourStep(
+    id: 'settings_dark_mode',
+    targetKey: TourKeys.settingsDarkMode,
+    targetTab: 4,
+    titleEn: 'Dark mode',
+    titleFil: 'Dark mode',
+    bodyEn:
+        'Switch between light and dark themes. Useful at night or in low light.',
+    bodyFil:
+        'Lumipat sa light o dark theme. Kapaki-pakinabang sa gabi o mahinang ilaw.',
+  ),
+  // 22 — Text size
+  TourStep(
+    id: 'settings_text_size',
+    targetKey: TourKeys.settingsTextSize,
+    targetTab: 4,
+    titleEn: 'Text size',
+    titleFil: 'Laki ng text',
+    bodyEn: 'Adjust text size: Small, Medium, or Large. Affects the whole app.',
+    bodyFil:
+        'I-adjust ang laki ng text: Small, Medium, o Large. Nalalapat sa buong app.',
+  ),
+  // 23 — Clear history
+  TourStep(
+    id: 'settings_clear_history',
+    targetKey: TourKeys.settingsClearHistory,
+    targetTab: 4,
+    titleEn: 'Clear history',
+    titleFil: 'Burahin ang history',
+    bodyEn: 'Delete all saved sentences from History. This cannot be undone.',
+    bodyFil:
+        'Burahin ang lahat ng naka-save na pangungusap sa History. Hindi na ito maibabalik.',
+  ),
+  // 24 — Replay tutorial
+  TourStep(
+    id: 'settings_replay_tutorial',
+    targetKey: TourKeys.settingsReplayTutorial,
+    targetTab: 4,
+    titleEn: 'Replay tutorial',
+    titleFil: 'Ulitin ang tutorial',
+    bodyEn: 'Watch the 7-card intro and this tour again anytime.',
+    bodyFil: 'Panoorin muli ang 7-card intro at ang tour na ito anumang oras.',
+  ),
+  // 25 — About Signify
+  TourStep(
+    id: 'settings_about',
+    targetKey: TourKeys.settingsAbout,
+    targetTab: 4,
+    titleEn: 'About Signify',
+    titleFil: 'Tungkol sa Signify',
+    bodyEn: 'Version info, the AI models used, and the team behind Signify.',
+    bodyFil:
+        'Impormasyon ng version, ang mga AI models na ginagamit, at ang team sa likod ng Signify.',
+  ),
+  // 26 — Done
   TourStep(
     id: 'done',
     targetKey: TourKeys.bottomNavBar,

@@ -26,6 +26,7 @@ class SettingsScreen extends StatelessWidget {
           const SizedBox(height: 24),
           _section('LANGUAGE'),
           _Segmented(
+            key: TourKeys.settingsDisplayLanguage,
             options: const ['ENG', 'BOTH', 'FIL'],
             current: s.displayLanguage == 'eng'
                 ? 'ENG'
@@ -46,6 +47,7 @@ class SettingsScreen extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           _Segmented(
+            key: TourKeys.settingsSpeechLanguage,
             options: const ['ENG', 'FIL'],
             current: s.speechLanguage == 'fil' ? 'FIL' : 'ENG',
             onChanged: (v) => s.setSpeechLanguage(v == 'FIL' ? 'fil' : 'eng'),
@@ -55,7 +57,6 @@ class SettingsScreen extends StatelessWidget {
           const SizedBox(height: 24),
           _section('EMERGENCY'),
           _NavTile(
-            // 🆕 Tour target — Emergency Setup tile
             key: TourKeys.settingsEmergencySetup,
             title: 'Emergency Setup',
             subtitle: 'Name, contacts, and GPS for alerts',
@@ -67,6 +68,7 @@ class SettingsScreen extends StatelessWidget {
           const SizedBox(height: 24),
           _section('TRANSLATION'),
           _SwitchTile(
+            key: TourKeys.settingsShowEmotion,
             title: 'Show emotion',
             subtitle: 'Display 😊 emotion icons',
             value: s.showEmotion,
@@ -74,6 +76,7 @@ class SettingsScreen extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           _SwitchTile(
+            key: TourKeys.settingsAutoSpeak,
             title: 'Auto-speak',
             subtitle: 'Speak translations automatically',
             value: s.autoSpeak,
@@ -81,6 +84,7 @@ class SettingsScreen extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           _Segmented(
+            key: TourKeys.settingsSpeechSpeed,
             options: const ['SLOW', 'NORMAL', 'FAST'],
             current: s.speechSpeed.toUpperCase(),
             onChanged: (v) => s.setSpeechSpeed(v.toLowerCase()),
@@ -89,12 +93,14 @@ class SettingsScreen extends StatelessWidget {
           const SizedBox(height: 24),
           _section('APPEARANCE'),
           _SwitchTile(
+            key: TourKeys.settingsDarkMode,
             title: 'Dark mode',
             value: s.darkMode,
             onChanged: s.setDarkMode,
           ),
           const SizedBox(height: 10),
           _Segmented(
+            key: TourKeys.settingsTextSize,
             options: const ['S', 'M', 'L'],
             current: s.textSize,
             onChanged: s.setTextSize,
@@ -103,11 +109,13 @@ class SettingsScreen extends StatelessWidget {
           const SizedBox(height: 24),
           _section('DATA'),
           _NavTile(
+            key: TourKeys.settingsClearHistory,
             title: 'Clear history',
             onTap: () => _showClearHistoryDialog(context, s),
           ),
           const SizedBox(height: 10),
           _NavTile(
+            key: TourKeys.settingsReplayTutorial,
             title: 'Replay tutorial',
             subtitle: 'How to use Signify',
             onTap: () => Navigator.push(
@@ -119,6 +127,7 @@ class SettingsScreen extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           _NavTile(
+            key: TourKeys.settingsAbout,
             title: 'About Signify',
             subtitle: 'Version, models, and team',
             onTap: () => Navigator.push(
@@ -174,7 +183,9 @@ class _SwitchTile extends StatelessWidget {
   final String? subtitle;
   final bool value;
   final ValueChanged<bool> onChanged;
+  // 🆕 super.key so tiles can be tour targets
   const _SwitchTile({
+    super.key,
     required this.title,
     this.subtitle,
     required this.value,
@@ -228,7 +239,9 @@ class _Segmented extends StatelessWidget {
   final ValueChanged<String> onChanged;
   final String title;
   final String? subtitle;
+  // 🆕 super.key so segments can be tour targets
   const _Segmented({
+    super.key,
     required this.options,
     required this.current,
     required this.onChanged,
@@ -317,7 +330,6 @@ class _NavTile extends StatelessWidget {
   final String title;
   final String? subtitle;
   final VoidCallback onTap;
-  // 🆕 super.key so tiles can be tour targets
   const _NavTile({
     super.key,
     required this.title,

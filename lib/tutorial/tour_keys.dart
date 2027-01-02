@@ -19,6 +19,7 @@ class TourKeys {
   // Translate
   static final translateCameraPreview = GlobalKey();
   static final translateHandChip = GlobalKey();
+  static final translateFaceChip = GlobalKey();
   static final translatePredictionChips = GlobalKey();
   static final translateSentenceBuilder = GlobalKey();
   static final translateSpeakButton = GlobalKey();
@@ -39,8 +40,18 @@ class TourKeys {
   static final setupAddContact = GlobalKey();
   static final setupGpsToggles = GlobalKey();
 
-  // Settings
+  // Settings — every control
   static final settingsEmergencySetup = GlobalKey();
+  static final settingsDisplayLanguage = GlobalKey();
+  static final settingsSpeechLanguage = GlobalKey();
+  static final settingsShowEmotion = GlobalKey();
+  static final settingsAutoSpeak = GlobalKey();
+  static final settingsSpeechSpeed = GlobalKey();
+  static final settingsDarkMode = GlobalKey();
+  static final settingsTextSize = GlobalKey();
+  static final settingsClearHistory = GlobalKey();
+  static final settingsReplayTutorial = GlobalKey();
+  static final settingsAbout = GlobalKey();
 
   // Phrasebook — first speak button on the list
   static final phrasebookSpeakButton = GlobalKey();

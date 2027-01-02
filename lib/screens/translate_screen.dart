@@ -1104,7 +1104,11 @@ class _TranslateScreenState extends State<TranslateScreen> {
                       _handDetected,
                       key: TourKeys.translateHandChip,
                     ),
-                    _detectChip('FACE', _faceDetected),
+                    _detectChip(
+                      'FACE',
+                      _faceDetected,
+                      key: TourKeys.translateFaceChip,
+                    ),
                     if (state.showEmotion)
                       Container(
                         padding: const EdgeInsets.symmetric(
