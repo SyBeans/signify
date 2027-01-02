@@ -34,7 +34,6 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
   String? _speakingPhrase;
   Timer? _speakClearTimer;
 
-  // SMS & GPS State
   bool _isSending = false;
   String _gpsStatus = 'Waiting...';
 
@@ -45,10 +44,6 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
     _speakClearTimer?.cancel();
     super.dispose();
   }
-
-  // ═══════════════════════════════════════════════════════════
-  // GPS & SMS LOGIC
-  // ═══════════════════════════════════════════════════════════
 
   Future<Position?> _getLocation() async {
     bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
@@ -470,10 +465,6 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
     );
   }
 
-  // ═══════════════════════════════════════════════════════════
-  // UI HELPERS
-  // ═══════════════════════════════════════════════════════════
-
   void _flashTap(String key) {
     setState(() => _lastTapped = key);
     _tapClearTimer?.cancel();
@@ -514,7 +505,6 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
         bottom: false,
         child: Column(
           children: [
-            // ── Red top banner ──
             Container(
               width: double.infinity,
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
@@ -581,8 +571,6 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                 ],
               ),
             ),
-
-            // ── Content ──
             Expanded(
               child: Container(
                 decoration: BoxDecoration(
@@ -594,9 +582,9 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                 child: ListView(
                   padding: const EdgeInsets.all(20),
                   children: [
-                    // ── No contacts yet: tap to add ──
                     if (state.contacts.isEmpty) ...[
                       InkWell(
+                        key: TourKeys.emergencyNoContacts,
                         borderRadius: BorderRadius.circular(14),
                         onTap: () => Navigator.push(
                           context,
@@ -641,7 +629,7 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                       const SizedBox(height: 10),
                     ],
 
-                    // ── Big alert card ── 🆕 tour target
+                    // tour target — send card
                     Material(
                       key: TourKeys.emergencySendCard,
                       color: isDark ? AppColors.navyLight : AppColors.navy,
@@ -712,7 +700,7 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                     ),
                     const SizedBox(height: 10),
 
-                    // ── Share the alert through any app ── 🆕 tour target
+                    // tour target — share via app
                     OutlinedButton.icon(
                       key: TourKeys.emergencyShareButton,
                       style: OutlinedButton.styleFrom(
@@ -738,7 +726,6 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                     ),
                     const SizedBox(height: 12),
 
-                    // ── Optional note ──
                     const Text(
                       'NOTE (OPTIONAL)',
                       style: TextStyle(
@@ -749,7 +736,9 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                       ),
                     ),
                     const SizedBox(height: 6),
+                    // tour target — note field
                     TextField(
+                      key: TourKeys.emergencyNoteField,
                       controller: _noteController,
                       style: TextStyle(
                         fontSize: 14,
@@ -796,8 +785,9 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                     ),
                     const SizedBox(height: 12),
 
-                    // ── GPS status ──
+                    // tour target — GPS status
                     Container(
+                      key: TourKeys.emergencyGpsStatus,
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
                         color: Theme.of(context).cardColor,
@@ -870,7 +860,6 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                     ),
                     const SizedBox(height: 16),
 
-                    // ── Contacts ──
                     Row(
                       children: state.contacts.map((c) {
                         final initial = c.name.isNotEmpty
@@ -953,8 +942,9 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                     ),
                     const SizedBox(height: 12),
 
-                    // ── Alert history button ──
+                    // tour target — alert history
                     InkWell(
+                      key: TourKeys.emergencyHistory,
                       borderRadius: BorderRadius.circular(14),
                       onTap: () => Navigator.push(
                         context,

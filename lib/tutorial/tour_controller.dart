@@ -16,11 +16,16 @@ class TourController extends ChangeNotifier {
 
   Completer<void>? _phrasebookSpeakCompleter;
 
-  // 🆕 Translate camera loading state — set by TranslateScreen when it
-  //    starts/stops loading the camera. Overlay replaces tooltip buttons
-  //    with spinners while this is true (and the step is on Translate).
+  // Translate camera loading state — set by TranslateScreen while the
+  // camera is being (re)initialized. Overlay replaces tooltip buttons
+  // with spinners.
   bool _translateCameraLoading = false;
   bool get translateCameraLoading => _translateCameraLoading;
+
+  // Emergency Setup open state — set by EmergencySetupScreen in
+  // initState/dispose. Used by tour steps with waitForSetupOpen/Close.
+  bool _emergencySetupOpen = false;
+  bool get emergencySetupOpen => _emergencySetupOpen;
 
   bool get isActive => _isActive;
   int get stepIndex => _stepIndex;
@@ -44,13 +49,17 @@ class TourController extends ChangeNotifier {
     _phrasebookSpeakCompleter = null;
   }
 
-  /// 🆕 Called by TranslateScreen when the camera starts/stops loading.
-  /// Only notifies if the value actually changed (avoids rebuild churn).
   void setTranslateCameraLoading(bool loading) {
     if (_translateCameraLoading != loading) {
       _translateCameraLoading = loading;
       notifyListeners();
     }
+  }
+
+  /// Called by EmergencySetupScreen — initState → true, dispose → false.
+  /// No notifyListeners — the tour polls it (no UI depends on it).
+  void setEmergencySetupOpen(bool open) {
+    _emergencySetupOpen = open;
   }
 
   void start(List<TourStep> steps) {
@@ -189,6 +198,22 @@ class TourController extends ChangeNotifier {
         _phrasebookSpeakCompleter?.complete();
         _phrasebookSpeakCompleter = Completer<void>();
         _phrasebookSpeakCompleter!.future.then((_) => next());
+      } else if (step.waitForSetupOpen) {
+        _pollTimer = Timer.periodic(const Duration(milliseconds: 100), (_) {
+          if (_emergencySetupOpen) {
+            _pollTimer?.cancel();
+            _pollTimer = null;
+            next();
+          }
+        });
+      } else if (step.waitForSetupClose) {
+        _pollTimer = Timer.periodic(const Duration(milliseconds: 100), (_) {
+          if (!_emergencySetupOpen) {
+            _pollTimer?.cancel();
+            _pollTimer = null;
+            next();
+          }
+        });
       }
     }
   }

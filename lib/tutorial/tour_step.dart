@@ -16,6 +16,12 @@ class TourStep {
   /// If interactive: wait until the current tab equals this before advancing.
   final int? waitForTab;
 
+  /// If interactive: wait until EmergencySetupScreen is opened, then advance.
+  final bool waitForSetupOpen;
+
+  /// If interactive: wait until EmergencySetupScreen is closed, then advance.
+  final bool waitForSetupClose;
+
   const TourStep({
     required this.id,
     required this.targetKey,
@@ -26,5 +32,7 @@ class TourStep {
     required this.bodyFil,
     this.interactive = false,
     this.waitForTab,
+    this.waitForSetupOpen = false,
+    this.waitForSetupClose = false,
   });
 }

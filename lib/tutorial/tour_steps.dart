@@ -1,9 +1,9 @@
 import 'tour_keys.dart';
 import 'tour_step.dart';
 
-/// First-launch tour (26 steps, ~8–12 minutes).
+/// First-launch tour (34 steps, ~12–16 minutes).
 /// Runs AFTER the 7-card onboarding finishes.
-/// Order: Home → Translate → Phrasebook → Emergency → Settings → Done.
+/// Order: Home → Translate → Phrasebook → Emergency → Emergency Setup → Settings → Done.
 final List<TourStep> basicTourSteps = [
   // 1 — interactive: Home → Translate
   TourStep(
@@ -39,7 +39,7 @@ final List<TourStep> basicTourSteps = [
     bodyEn: 'Green = the camera sees your hand.',
     bodyFil: 'Berde = nakikita ng camera ang kamay mo.',
   ),
-  // 4 — FACE chip (NEW)
+  // 4 — FACE chip
   TourStep(
     id: 'translate_face_chip',
     targetKey: TourKeys.translateFaceChip,
@@ -155,7 +155,105 @@ final List<TourStep> basicTourSteps = [
     bodyFil:
         'Kung nabigo ang SMS o walang load, ipadala ang parehong alert sa Messenger, WhatsApp, o kahit anong app. Kailangan ng mobile data o Wi-Fi.',
   ),
-  // 14 — interactive: Settings tab
+  // 14 — Note (optional)
+  TourStep(
+    id: 'emergency_note',
+    targetKey: TourKeys.emergencyNoteField,
+    targetTab: 1,
+    titleEn: 'Note (optional)',
+    titleFil: 'Note (opsyonal)',
+    bodyEn:
+        'Add context to the alert — where you are, what happened. Included in the SMS as "Note: …".',
+    bodyFil:
+        'Magdagdag ng konteksto sa alert — kung nasaan ka, ano ang nangyari. Kasama sa SMS bilang "Note: …".',
+  ),
+  // 15 — GPS status
+  TourStep(
+    id: 'emergency_gps',
+    targetKey: TourKeys.emergencyGpsStatus,
+    targetTab: 1,
+    titleEn: 'GPS status',
+    titleFil: 'GPS status',
+    bodyEn:
+        'Shows the location lock. Green = GPS ready — your exact coordinates go into the SMS as a Google Maps link.',
+    bodyFil:
+        'Ipinapakita kung ready ang GPS. Berde = ready — ang eksaktong lokasyon mo ay ipapadala sa SMS bilang Google Maps link.',
+  ),
+  // 16 — Alert history
+  TourStep(
+    id: 'emergency_history',
+    targetKey: TourKeys.emergencyHistory,
+    targetTab: 1,
+    titleEn: 'Alert history',
+    titleFil: 'History ng alerts',
+    bodyEn:
+        'Every alert sent — including ones that failed. Tap to review who was notified and when.',
+    bodyFil:
+        'Lahat ng alert na naipadala — pati ang nabigo. Pindutin para makita kung sino at kailan.',
+  ),
+  // 17 — interactive: tap the "no contacts" banner → opens Emergency Setup
+  TourStep(
+    id: 'emergency_setup_open',
+    targetKey: TourKeys.emergencyNoContacts,
+    targetTab: 1,
+    interactive: true,
+    waitForSetupOpen: true,
+    titleEn: 'Open Emergency Setup',
+    titleFil: 'Buksan ang Emergency Setup',
+    bodyEn:
+        'Tap the orange banner to add your name, up to 3 emergency contacts, and GPS options.',
+    bodyFil:
+        'Pindutin ang orange banner para idagdag ang pangalan, hanggang 3 emergency contacts, at GPS options.',
+  ),
+  // 18 — Setup: Name
+  TourStep(
+    id: 'setup_name',
+    targetKey: TourKeys.setupName,
+    targetTab: 1,
+    titleEn: 'Your name',
+    titleFil: 'Pangalan mo',
+    bodyEn:
+        'This name appears in every alert SMS so your contacts know who needs help.',
+    bodyFil:
+        'Ang pangalang ito ay makikita sa bawat alert SMS para malaman ng contacts mo kung sino ang nangangailangan ng tulong.',
+  ),
+  // 19 — Setup: Contacts
+  TourStep(
+    id: 'setup_contacts',
+    targetKey: TourKeys.setupAddContact,
+    targetTab: 1,
+    titleEn: 'Emergency contacts',
+    titleFil: 'Emergency contacts',
+    bodyEn:
+        'Add up to 3 people. Tap "+ Add Contact" to enter a name and phone number.',
+    bodyFil:
+        'Magdagdag ng hanggang 3 tao. Pindutin ang "+ Add Contact" para maglagay ng pangalan at numero.',
+  ),
+  // 20 — Setup: GPS toggles
+  TourStep(
+    id: 'setup_gps',
+    targetKey: TourKeys.setupGpsToggles,
+    targetTab: 1,
+    titleEn: 'GPS options',
+    titleFil: 'GPS options',
+    bodyEn:
+        'Include GPS: attach a Google Maps link to the SMS.\nWait for accurate GPS: hold up to 60 s for a precise lock.',
+    bodyFil:
+        'Include GPS: maglakip ng Google Maps link sa SMS.\nWait for accurate GPS: maghintay hanggang 60 s para sa precise lock.',
+  ),
+  // 21 — interactive: tap Save → pops → tour advances
+  TourStep(
+    id: 'setup_save',
+    targetKey: TourKeys.setupSaveButton,
+    targetTab: 1,
+    interactive: true,
+    waitForSetupClose: true,
+    titleEn: 'Save',
+    titleFil: 'I-save',
+    bodyEn: 'Tap Save to apply — returns to the Emergency screen.',
+    bodyFil: 'Pindutin ang Save para i-apply — babalik sa Emergency screen.',
+  ),
+  // 22 — interactive: Settings tab
   TourStep(
     id: 'nav_settings',
     targetKey: TourKeys.navItem4,
@@ -169,7 +267,7 @@ final List<TourStep> basicTourSteps = [
     bodyFil:
         'Pindutin para buksan ang settings — language, emergency setup, dark mode, at iba pa.',
   ),
-  // 15 — Display language
+  // 23 — Display language
   TourStep(
     id: 'settings_display_language',
     targetKey: TourKeys.settingsDisplayLanguage,
@@ -181,7 +279,7 @@ final List<TourStep> basicTourSteps = [
     bodyFil:
         'Piliin ang wikang makikita sa screen: English, Filipino, o Both. Nalalapat sa sentence builder, labels, at tooltips.',
   ),
-  // 16 — Speech language
+  // 24 — Speech language
   TourStep(
     id: 'settings_speech_language',
     targetKey: TourKeys.settingsSpeechLanguage,
@@ -193,19 +291,17 @@ final List<TourStep> basicTourSteps = [
     bodyFil:
         'Ang boses na ginagamit ng Speak. Maaaring iba sa wikang nakikita sa screen.',
   ),
-  // 17 — Emergency Setup
+  // 25 — Emergency Setup (Settings tile)
   TourStep(
     id: 'settings_emergency_setup',
     targetKey: TourKeys.settingsEmergencySetup,
     targetTab: 4,
     titleEn: 'Emergency Setup',
     titleFil: 'Emergency Setup',
-    bodyEn:
-        'Add your name (shown in the SMS), up to 3 emergency contacts, and GPS options for alerts.',
-    bodyFil:
-        'Idagdag ang pangalan (makikita sa SMS), hanggang 3 emergency contacts, at GPS options para sa alerts.',
+    bodyEn: 'Same setup screen as before — reachable any time from Settings.',
+    bodyFil: 'Parehong setup screen — maaabot anumang oras mula sa Settings.',
   ),
-  // 18 — Show emotion
+  // 26 — Show emotion
   TourStep(
     id: 'settings_show_emotion',
     targetKey: TourKeys.settingsShowEmotion,
@@ -217,7 +313,7 @@ final List<TourStep> basicTourSteps = [
     bodyFil:
         'I-on o i-off ang face emotion detection. Kapag on, ang mukha mo ang nagtatakda ng punctuation: ? para sa gulat, ! para sa negatibo, . para sa neutral.',
   ),
-  // 19 — Auto-speak
+  // 27 — Auto-speak
   TourStep(
     id: 'settings_auto_speak',
     targetKey: TourKeys.settingsAutoSpeak,
@@ -229,7 +325,7 @@ final List<TourStep> basicTourSteps = [
     bodyFil:
         'Awtomatikong binabasa ang bawat bagong sign pagka-commit nito sa pangungusap.',
   ),
-  // 20 — Speech speed
+  // 28 — Speech speed
   TourStep(
     id: 'settings_speech_speed',
     targetKey: TourKeys.settingsSpeechSpeed,
@@ -239,7 +335,7 @@ final List<TourStep> basicTourSteps = [
     bodyEn: 'Adjust how fast the voice speaks: Slow, Normal, or Fast.',
     bodyFil: 'I-adjust ang bilis ng boses: Slow, Normal, o Fast.',
   ),
-  // 21 — Dark mode
+  // 29 — Dark mode
   TourStep(
     id: 'settings_dark_mode',
     targetKey: TourKeys.settingsDarkMode,
@@ -251,7 +347,7 @@ final List<TourStep> basicTourSteps = [
     bodyFil:
         'Lumipat sa light o dark theme. Kapaki-pakinabang sa gabi o mahinang ilaw.',
   ),
-  // 22 — Text size
+  // 30 — Text size
   TourStep(
     id: 'settings_text_size',
     targetKey: TourKeys.settingsTextSize,
@@ -262,7 +358,7 @@ final List<TourStep> basicTourSteps = [
     bodyFil:
         'I-adjust ang laki ng text: Small, Medium, o Large. Nalalapat sa buong app.',
   ),
-  // 23 — Clear history
+  // 31 — Clear history
   TourStep(
     id: 'settings_clear_history',
     targetKey: TourKeys.settingsClearHistory,
@@ -273,7 +369,7 @@ final List<TourStep> basicTourSteps = [
     bodyFil:
         'Burahin ang lahat ng naka-save na pangungusap sa History. Hindi na ito maibabalik.',
   ),
-  // 24 — Replay tutorial
+  // 32 — Replay tutorial
   TourStep(
     id: 'settings_replay_tutorial',
     targetKey: TourKeys.settingsReplayTutorial,
@@ -283,7 +379,7 @@ final List<TourStep> basicTourSteps = [
     bodyEn: 'Watch the 7-card intro and this tour again anytime.',
     bodyFil: 'Panoorin muli ang 7-card intro at ang tour na ito anumang oras.',
   ),
-  // 25 — About Signify
+  // 33 — About Signify
   TourStep(
     id: 'settings_about',
     targetKey: TourKeys.settingsAbout,
@@ -294,7 +390,7 @@ final List<TourStep> basicTourSteps = [
     bodyFil:
         'Impormasyon ng version, ang mga AI models na ginagamit, at ang team sa likod ng Signify.',
   ),
-  // 26 — Done
+  // 34 — Done
   TourStep(
     id: 'done',
     targetKey: TourKeys.bottomNavBar,

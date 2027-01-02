@@ -29,18 +29,21 @@ class TourKeys {
   static final translateConfidenceBar = GlobalKey();
 
   // Emergency
+  static final emergencyNoContacts = GlobalKey(); // orange "no contacts" banner
   static final emergencySendCard = GlobalKey();
   static final emergencyShareButton = GlobalKey();
   static final emergencyNoteField = GlobalKey();
   static final emergencyGpsStatus = GlobalKey();
   static final emergencyContacts = GlobalKey();
+  static final emergencyHistory = GlobalKey();
 
   // Emergency Setup
   static final setupName = GlobalKey();
   static final setupAddContact = GlobalKey();
   static final setupGpsToggles = GlobalKey();
+  static final setupSaveButton = GlobalKey();
 
-  // Settings — every control
+  // Settings
   static final settingsEmergencySetup = GlobalKey();
   static final settingsDisplayLanguage = GlobalKey();
   static final settingsSpeechLanguage = GlobalKey();
@@ -53,6 +56,6 @@ class TourKeys {
   static final settingsReplayTutorial = GlobalKey();
   static final settingsAbout = GlobalKey();
 
-  // Phrasebook — first speak button on the list
+  // Phrasebook
   static final phrasebookSpeakButton = GlobalKey();
 }

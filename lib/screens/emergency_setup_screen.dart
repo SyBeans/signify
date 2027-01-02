@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/app_state.dart';
 import '../theme.dart';
+import '../tutorial/tour_controller.dart';
+import '../tutorial/tour_keys.dart';
 
 class EmergencySetupScreen extends StatefulWidget {
   const EmergencySetupScreen({super.key});
@@ -11,15 +13,30 @@ class EmergencySetupScreen extends StatefulWidget {
 
 class _EmergencySetupScreenState extends State<EmergencySetupScreen> {
   late TextEditingController _name;
+  TourController? _tourController;
 
   @override
   void initState() {
     super.initState();
     _name = TextEditingController(text: context.read<AppState>().userName);
+
+    // Tour: mark setup as open once the first frame has built so the
+    // tour controller can advance from "tap to open" → "setup steps".
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      try {
+        _tourController = context.read<TourController>();
+        _tourController!.setEmergencySetupOpen(true);
+      } catch (_) {}
+    });
   }
 
   @override
   void dispose() {
+    // Tour: mark setup closed before disposing (pop via Save / Back / X).
+    try {
+      _tourController?.setEmergencySetupOpen(false);
+    } catch (_) {}
     _name.dispose();
     super.dispose();
   }
@@ -45,7 +62,9 @@ class _EmergencySetupScreenState extends State<EmergencySetupScreen> {
         children: [
           const Text('YOUR NAME', style: AppText.label),
           const SizedBox(height: 8),
+          // tour target — name field
           Container(
+            key: TourKeys.setupName,
             decoration: BoxDecoration(
               color: Theme.of(context).cardColor,
               borderRadius: BorderRadius.circular(14),
@@ -74,86 +93,96 @@ class _EmergencySetupScreenState extends State<EmergencySetupScreen> {
           ),
           const SizedBox(height: 24),
 
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          // tour target — contacts section (header + Add Contact + list)
+          Column(
+            key: TourKeys.setupAddContact,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text('EMERGENCY CONTACTS · MAX 3', style: AppText.label),
-              if (s.contacts.length < 3)
-                GestureDetector(
-                  onTap: () => _showContactDialog(context, s, null),
-                  child: const Text(
-                    '+ Add Contact',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.blue,
-                    ),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'EMERGENCY CONTACTS · MAX 3',
+                    style: AppText.label,
                   ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 10),
-
-          if (s.contacts.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 20),
-              child: Center(
-                child: Text('No contacts added yet.', style: AppText.small),
-              ),
-            ),
-
-          ...s.contacts.map(
-            (c) => Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: InkWell(
-                onTap: () => _showContactDialog(context, s, c),
-                borderRadius: BorderRadius.circular(14),
-                child: Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).cardColor,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: isDark ? Colors.white12 : AppColors.border,
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              c.name,
-                              style: TextStyle(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 14,
-                                color: Theme.of(
-                                  context,
-                                ).textTheme.bodyLarge?.color,
-                              ),
-                            ),
-                            const SizedBox(height: 3),
-                            Text(c.phone, style: AppText.small),
-                          ],
+                  if (s.contacts.length < 3)
+                    GestureDetector(
+                      onTap: () => _showContactDialog(context, s, null),
+                      child: const Text(
+                        '+ Add Contact',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.blue,
                         ),
                       ),
-                      const Icon(
-                        Icons.edit_outlined,
-                        size: 18,
-                        color: AppColors.orange,
+                    ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              if (s.contacts.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 20),
+                  child: Center(
+                    child: Text('No contacts added yet.', style: AppText.small),
+                  ),
+                ),
+              ...s.contacts.map(
+                (c) => Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: InkWell(
+                    onTap: () => _showContactDialog(context, s, c),
+                    borderRadius: BorderRadius.circular(14),
+                    child: Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).cardColor,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: isDark ? Colors.white12 : AppColors.border,
+                        ),
                       ),
-                    ],
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  c.name,
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 14,
+                                    color: Theme.of(
+                                      context,
+                                    ).textTheme.bodyLarge?.color,
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(c.phone, style: AppText.small),
+                              ],
+                            ),
+                          ),
+                          const Icon(
+                            Icons.edit_outlined,
+                            size: 18,
+                            color: AppColors.orange,
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ),
-            ),
+            ],
           ),
           const SizedBox(height: 24),
 
           const Text('LOCATION', style: AppText.label),
           const SizedBox(height: 10),
+          // tour target — GPS toggles container
           Container(
+            key: TourKeys.setupGpsToggles,
             decoration: BoxDecoration(
               color: Theme.of(context).cardColor,
               borderRadius: BorderRadius.circular(14),
@@ -179,7 +208,10 @@ class _EmergencySetupScreenState extends State<EmergencySetupScreen> {
           ),
           const SizedBox(height: 30),
 
+          // tour target — Save button (interactive — tap → pops → tour
+          // advances on waitForSetupClose)
           FilledButton.icon(
+            key: TourKeys.setupSaveButton,
             style: FilledButton.styleFrom(
               backgroundColor: isDark ? AppColors.blue : AppColors.navy,
               foregroundColor: Colors.white,
