@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/app_state.dart';
 import '../theme.dart';
+import '../tutorial/tour_keys.dart';
 import 'history_screen.dart' show HistoryScreen;
 
 class HomeScreen extends StatelessWidget {
@@ -86,7 +87,8 @@ class HomeScreen extends StatelessWidget {
           ),
           const SizedBox(height: 20),
 
-          _HeroCard(onTap: onStartTranslation ?? () {}),
+          // 🆕 Tour target — "Start Translation" hero card
+          _HeroCard(key: TourKeys.homeHero, onTap: onStartTranslation ?? () {}),
           const SizedBox(height: 16),
 
           Row(
@@ -184,7 +186,7 @@ class HomeScreen extends StatelessWidget {
 
 class _HeroCard extends StatelessWidget {
   final VoidCallback onTap;
-  const _HeroCard({required this.onTap});
+  const _HeroCard({super.key, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -198,9 +200,7 @@ class _HeroCard extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            color: isDark
-                ? AppColors.navyLight
-                : AppColors.navy, // Lighter navy for dark mode
+            color: isDark ? AppColors.navyLight : AppColors.navy,
             borderRadius: BorderRadius.circular(20),
           ),
           child: Row(

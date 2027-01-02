@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/app_state.dart';
 import '../theme.dart';
+import '../tutorial/tour_controller.dart';
+import '../tutorial/tour_steps.dart';
 import 'emergency_setup_screen.dart';
 
 /// First-launch tutorial: 7 swipeable cards (English / Filipino / both,
@@ -27,11 +29,26 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   void _finish() {
+    final tc = context.read<TourController>();
+    final appState = context.read<AppState>();
+
     if (widget.replay) {
+      // Replay mode: close the cards, then start the tour.
       Navigator.of(context).pop();
-    } else {
-      context.read<AppState>().setOnboardingDone();
+      Future.delayed(const Duration(milliseconds: 400), () {
+        tc.start(basicTourSteps);
+      });
+      return;
     }
+
+    // First-launch mode: set the flag → StartGate switches to MainShell
+    // → wait for MainShell to build + register _goToTab, then start tour.
+    appState.setOnboardingDone();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Future.delayed(const Duration(milliseconds: 250), () {
+        tc.start(basicTourSteps);
+      });
+    });
   }
 
   void _next() {

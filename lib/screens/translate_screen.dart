@@ -17,6 +17,7 @@ import '../services/emotion_model_service.dart';
 import '../services/engineered_features.dart';
 import '../services/tts_service.dart';
 import '../theme.dart';
+import '../tutorial/tour_keys.dart';
 import '../widgets/landmark_painter.dart';
 import '../utils/sign_mapping.dart';
 
@@ -261,7 +262,7 @@ class _TranslateScreenState extends State<TranslateScreen> {
     _controller = null;
     _controller = CameraController(
       _cameras[_cameraIndex],
-      ResolutionPreset.low, // 🆕 always LOW — matches training + max FPS
+      ResolutionPreset.low,
       enableAudio: false,
     );
     try {
@@ -270,10 +271,8 @@ class _TranslateScreenState extends State<TranslateScreen> {
       return;
     }
 
-    // 🆕 Reset torch state when (re)opening camera
     _torchOn = false;
 
-    // 🆕 Apply back-camera zoom (front stays 1.0x)
     await _applyBackZoom();
 
     _faceDetector ??= await FaceDetector.create();
@@ -340,7 +339,6 @@ class _TranslateScreenState extends State<TranslateScreen> {
       }
       _handLandmarks = lms;
 
-      // 🆕 Move-closer warning: hand x-span of hand 0 (raw sensor coords).
       if (lms.length >= 21) {
         final xs = lms.map((l) => l.x).toList();
         final span =
@@ -444,7 +442,6 @@ class _TranslateScreenState extends State<TranslateScreen> {
 
       if (_modelsReady) {
         if (isHandFrame) _updateSignStream(image, faceOut);
-        // 🆕 EMOTION RUNS DURING SIGNING TOO — pause removed
         if (isFaceFrame) {
           _updateEmotion(image, faceOut);
         }
@@ -658,7 +655,6 @@ class _TranslateScreenState extends State<TranslateScreen> {
 
         if (winner.value >= kSignStableVoteCount) {
           if (winner.key == "REST") {
-            // 🆕 Option B: REST must be UNANIMOUS (5/5) to block.
             if (winner.value >= kSignVoteWindow) {
               debugPrint('🛑 REST BLOCKED (${winner.value}/$kSignVoteWindow)');
               _restBlockedCount++;
@@ -674,8 +670,6 @@ class _TranslateScreenState extends State<TranslateScreen> {
           }
 
           final state = context.read<AppState>();
-          // 🆕 Compare against the RAW label for the duplicate check, but
-          // store the humanized display version in the sentence builder.
           final rawLabel = winner.key;
           final displayEn = displayEnglish(rawLabel);
           final displayFil = displayFilipino(rawLabel);
@@ -748,7 +742,6 @@ class _TranslateScreenState extends State<TranslateScreen> {
         'isFrontCamera': _isFrontCamera,
       });
 
-      // 🆕 Brightness = mean luminance of the 48×48 face crop (0..1).
       double rawMean = 0.0;
       for (final v in raw) {
         rawMean += v;
@@ -795,7 +788,6 @@ class _TranslateScreenState extends State<TranslateScreen> {
             context.read<AppState>().setEmotion(winner.key, frameTop);
           }
         }
-        // 🆕 Store brightness for the ☀️ chip in build()
         if (mounted) {
           setState(() => _lastBrightness = rawMean);
         }
@@ -811,12 +803,10 @@ class _TranslateScreenState extends State<TranslateScreen> {
       _isSwitching = true;
       _frameCounter = 0;
       _processFrameCounter = 0;
-      // 🆕 Reset emotion smoothing so the new camera starts clean
-      // (no stale votes from the previous camera winning the first window).
       _emotionVoteBuffer.clear();
       _emotionFrameCounter = 0;
       _lastBrightness = 0.0;
-      _torchOn = false; // 🆕 torch off after camera switch
+      _torchOn = false;
     });
     try {
       await _controller?.stopImageStream();
@@ -827,8 +817,6 @@ class _TranslateScreenState extends State<TranslateScreen> {
     await _openCamera();
   }
 
-  // 🆕 Torch (LED) toggle — try to turn on the camera flash.
-  // Most front cameras don't have a flash → the try/catch resets the state.
   Future<void> _toggleTorch() async {
     final c = _controller;
     if (c == null || !c.value.isInitialized) return;
@@ -843,8 +831,6 @@ class _TranslateScreenState extends State<TranslateScreen> {
     }
   }
 
-  // 🆕 Back-camera zoom — applies the current `_backZoom` on the back camera,
-  // always 1.0x on the front. Called after camera init/switch.
   Future<void> _applyBackZoom() async {
     final c = _controller;
     if (c == null || !c.value.isInitialized) return;
@@ -867,8 +853,6 @@ class _TranslateScreenState extends State<TranslateScreen> {
     }
   }
 
-  // 🆕 Set back zoom (only meaningful on back camera). Clears the sign
-  // buffer so the hand-scale change doesn't bleed into the next sign.
   Future<void> _setBackZoom(double z) async {
     _backZoom = z;
     _signBuffer.clear();
@@ -882,9 +866,8 @@ class _TranslateScreenState extends State<TranslateScreen> {
     if (mounted) setState(() {});
   }
 
-  // 🆕 Cycle through zoom steps (tap the zoom chip).
   void _cycleZoom() {
-    if (_isFrontCamera) return; // front cam = fixed 1.0x
+    if (_isFrontCamera) return;
     final idx = kBackCamZoomSteps.indexWhere(
       (z) => (z - _backZoom).abs() < 0.01,
     );
@@ -907,12 +890,10 @@ class _TranslateScreenState extends State<TranslateScreen> {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
-    final emo = state.currentEmotion; // ← LIVE face (header chip uses this)
+    final emo = state.currentEmotion;
     final emoData = _emotionMap[emo] ?? _emotionMap['Neutral']!;
-    // 🆕 SENTENCE emotion — mode of the per-word emotions (sentence-builder chip)
     final sentenceEmo = state.sentenceEmotion;
     final sentenceEmoData = _emotionMap[sentenceEmo] ?? _emotionMap['Neutral']!;
-    // 🆕 Dynamic grammar marker line — reflects the FSL grammar rule
     final sentenceMarker = sentenceEmo == 'Surprise'
         ? '· question marker: ?'
         : sentenceEmo == 'Negative'
@@ -1005,8 +986,6 @@ class _TranslateScreenState extends State<TranslateScreen> {
                     ),
                   ),
                   const SizedBox(width: 6),
-                  // 🆕 Zoom chip — replaces the LOW chip. Shows current zoom,
-                  // tap cycles through kBackCamZoomSteps. Front cam = fixed 1.0x.
                   _miniIconChip(
                     onTap: _isFrontCamera ? null : _cycleZoom,
                     child: Text(
@@ -1019,8 +998,6 @@ class _TranslateScreenState extends State<TranslateScreen> {
                     ),
                   ),
                   const SizedBox(width: 6),
-                  // 🆕 Torch toggle chip — sits beside zoom. Tap to toggle LED.
-                  // 💡 = off (white), 🔦 = on (amber). Front cam has no LED → stays 💡.
                   _miniIconChip(
                     onTap: _toggleTorch,
                     child: Text(
@@ -1032,7 +1009,6 @@ class _TranslateScreenState extends State<TranslateScreen> {
                     ),
                   ),
                   const SizedBox(width: 6),
-                  // 🆕 Burger menu — back-camera zoom steps + torch + flip
                   PopupMenuButton<String>(
                     onSelected: (v) {
                       if (v.startsWith('zoom_')) {
@@ -1122,7 +1098,12 @@ class _TranslateScreenState extends State<TranslateScreen> {
                   spacing: 8,
                   runSpacing: 6,
                   children: [
-                    _detectChip('HAND', _handDetected),
+                    // 🆕 Tour target — HAND chip
+                    _detectChip(
+                      'HAND',
+                      _handDetected,
+                      key: TourKeys.translateHandChip,
+                    ),
                     _detectChip('FACE', _faceDetected),
                     if (state.showEmotion)
                       Container(
@@ -1154,8 +1135,6 @@ class _TranslateScreenState extends State<TranslateScreen> {
                           ],
                         ),
                       ),
-                    // 🆕 Brightness chip — last in the detect row (beside FACE + emotion).
-                    // Hidden until the first emotion frame computes it.
                     if (_lastBrightness > 0)
                       Container(
                         padding: const EdgeInsets.symmetric(
@@ -1207,6 +1186,8 @@ class _TranslateScreenState extends State<TranslateScreen> {
             Expanded(
               flex: 5,
               child: Container(
+                // 🆕 Tour target — camera preview
+                key: TourKeys.translateCameraPreview,
                 margin: const EdgeInsets.symmetric(horizontal: 20),
                 decoration: BoxDecoration(
                   color: Colors.black,
@@ -1296,6 +1277,8 @@ class _TranslateScreenState extends State<TranslateScreen> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: Row(
+                // 🆕 Tour target — prediction chips
+                key: TourKeys.translatePredictionChips,
                 children: [
                   if (_topPredictions.isNotEmpty) ...[
                     _predChip(
@@ -1372,6 +1355,8 @@ class _TranslateScreenState extends State<TranslateScreen> {
             Expanded(
               flex: 6,
               child: Container(
+                // 🆕 Tour target — sentence builder
+                key: TourKeys.translateSentenceBuilder,
                 width: double.infinity,
                 decoration: BoxDecoration(
                   color: Theme.of(context).cardColor,
@@ -1477,7 +1462,6 @@ class _TranslateScreenState extends State<TranslateScreen> {
                                     children: [
                                       if (state.displayLanguage == 'eng' ||
                                           state.displayLanguage == 'both')
-                                        // 🆕 Use englishSentence (has punctuation)
                                         Text(
                                           state.englishSentence,
                                           style: TextStyle(
@@ -1520,8 +1504,6 @@ class _TranslateScreenState extends State<TranslateScreen> {
                                         ),
                                       const SizedBox(height: 10),
                                       if (state.sentence.isNotEmpty)
-                                        // 🆕 Sentence emotion (mode of per-word
-                                        // emotions) + dynamic grammar marker.
                                         Wrap(
                                           spacing: 6,
                                           runSpacing: 4,
@@ -1562,10 +1544,13 @@ class _TranslateScreenState extends State<TranslateScreen> {
                           AppColors.textDark,
                           border: true,
                           onTap: state.backspace,
+                          key: TourKeys.translateBackspaceButton,
                         ),
                         const SizedBox(width: 8),
                         Expanded(
                           child: FilledButton.icon(
+                            // 🆕 Tour target — Speak button
+                            key: TourKeys.translateSpeakButton,
                             style: FilledButton.styleFrom(
                               backgroundColor: AppColors.navy,
                               foregroundColor: Colors.white,
@@ -1602,6 +1587,8 @@ class _TranslateScreenState extends State<TranslateScreen> {
                           Icons.save_outlined,
                           AppColors.blue,
                           bg: AppColors.blueSoft,
+                          // 🆕 Tour target — Save button
+                          key: TourKeys.translateSaveButton,
                           onTap: () async {
                             if (state.sentence.isEmpty) return;
                             _handDropTimer?.cancel();
@@ -1625,6 +1612,7 @@ class _TranslateScreenState extends State<TranslateScreen> {
                           Icons.delete_outline_rounded,
                           AppColors.red,
                           bg: AppColors.redSoft,
+                          key: TourKeys.translateClearButton,
                           onTap: () {
                             _handDropTimer?.cancel();
                             _handDropTimer = null;
@@ -1682,7 +1670,9 @@ class _TranslateScreenState extends State<TranslateScreen> {
     child: _miniChip(child: child),
   );
 
-  Widget _detectChip(String label, bool active) => Container(
+  // 🆕 `key` param so the HAND chip can be a tour target
+  Widget _detectChip(String label, bool active, {Key? key}) => Container(
+    key: key,
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
     decoration: BoxDecoration(
       color: active
@@ -1749,15 +1739,18 @@ class _TranslateScreenState extends State<TranslateScreen> {
     ),
   );
 
+  // 🆕 `key` param so buttons can be tour targets
   Widget _iconBtn(
     IconData icon,
     Color color, {
     Color? bg,
     bool border = false,
     VoidCallback? onTap,
+    Key? key,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return InkWell(
+      key: key,
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
       child: Container(

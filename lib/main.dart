@@ -3,13 +3,18 @@ import 'package:provider/provider.dart';
 
 import 'theme.dart';
 import 'providers/app_state.dart';
-import 'screens/main_shell.dart'; // <-- Back to MainShell
+import 'screens/main_shell.dart';
 import 'screens/onboarding_screen.dart';
+import 'tutorial/tour_controller.dart';
+import 'tutorial/tour_overlay.dart';
 
 void main() {
   runApp(
-    ChangeNotifierProvider(
-      create: (_) => AppState(),
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => AppState()),
+        ChangeNotifierProvider(create: (_) => TourController()),
+      ],
       child: const SignifyApp(),
     ),
   );
@@ -37,7 +42,7 @@ class SignifyApp extends StatelessWidget {
               data: MediaQuery.of(
                 context,
               ).copyWith(textScaler: TextScaler.linear(textScale)),
-              child: child!,
+              child: Stack(children: [child!, const TourOverlayHost()]),
             );
           },
           home: const _StartGate(),
@@ -47,8 +52,6 @@ class SignifyApp extends StatelessWidget {
   }
 }
 
-/// Waits for saved settings, then shows the tutorial on first launch
-/// or the normal app afterwards.
 class _StartGate extends StatelessWidget {
   const _StartGate();
 

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../tutorial/tour_controller.dart';
 import '../widgets/bottom_nav.dart';
 import 'home_screen.dart';
 import 'emergency_screen.dart';
@@ -16,19 +18,32 @@ class MainShell extends StatefulWidget {
 class _MainShellState extends State<MainShell> {
   int _i = 0;
 
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final tc = context.read<TourController>();
+      tc.registerGoToTab(_goToTab);
+      tc.setCurrentTab(_i);
+    });
+  }
+
   void _goToTab(int index) {
     if (index < 0 || index > 4) return;
     setState(() => _i = index);
+    if (mounted) {
+      context.read<TourController>().setCurrentTab(index);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final screens = [
-      // Home needs callbacks to jump to other tabs
       HomeScreen(
-        onStartTranslation: () => _goToTab(2), // Translate
-        onOpenEmergency: () => _goToTab(1), // Emergency
-        onOpenPhrasebook: () => _goToTab(3), // Phrasebook
+        onStartTranslation: () => _goToTab(2),
+        onOpenEmergency: () => _goToTab(1),
+        onOpenPhrasebook: () => _goToTab(3),
       ),
       const EmergencyScreen(),
       TranslateScreen(isActive: _i == 2),

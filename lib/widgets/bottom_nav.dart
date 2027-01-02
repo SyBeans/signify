@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../theme.dart';
+import '../tutorial/tour_keys.dart';
 
 class SignifyBottomNav extends StatelessWidget {
   final int current;
@@ -23,14 +24,30 @@ class SignifyBottomNav extends StatelessWidget {
     _NavItem(Icons.settings_outlined, Icons.settings, 'Settings'),
   ];
 
+  static GlobalKey _itemKey(int i) {
+    switch (i) {
+      case 0:
+        return TourKeys.navItem0;
+      case 1:
+        return TourKeys.navItem1;
+      case 2:
+        return TourKeys.navItem2;
+      case 3:
+        return TourKeys.navItem3;
+      default:
+        return TourKeys.navItem4;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return MediaQuery.withNoTextScaling(
       child: Container(
+        key: TourKeys.bottomNavBar, // 🆕 tour target
         decoration: BoxDecoration(
-          color: Theme.of(context).cardColor, // Adapts to dark mode
+          color: Theme.of(context).cardColor,
           border: Border(
             top: BorderSide(color: isDark ? Colors.white12 : AppColors.border),
           ),
@@ -49,6 +66,7 @@ class SignifyBottomNav extends StatelessWidget {
                         : (isDark ? Colors.white : AppColors.navy))
                   : AppColors.grey;
               return InkWell(
+                key: _itemKey(i), // 🆕 per-item key
                 onTap: () => onTap(i),
                 borderRadius: BorderRadius.circular(12),
                 child: Padding(

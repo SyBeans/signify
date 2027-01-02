@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import '../providers/app_state.dart';
 import '../services/tts_service.dart';
 import '../theme.dart';
+import '../tutorial/tour_keys.dart';
 import 'emergency_setup_screen.dart';
 import 'emergency_history_screen.dart';
 
@@ -54,7 +55,6 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
     if (!serviceEnabled) {
       setState(() => _gpsStatus = 'GPS Disabled');
 
-      // --- NEW: Prompt the user to turn on GPS ---
       if (mounted) {
         bool? turnOn = await showDialog<bool>(
           context: context,
@@ -80,20 +80,15 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
         );
 
         if (turnOn == true) {
-          // Open the phone's location settings
           await Geolocator.openLocationSettings();
-
-          // Wait a moment for the user to turn it on
           await Future.delayed(const Duration(seconds: 2));
-
-          // Check again after they return
           bool enabledNow = await Geolocator.isLocationServiceEnabled();
           if (!enabledNow) {
             setState(() => _gpsStatus = 'GPS Still Disabled');
             return null;
           }
         } else {
-          return null; // User chose to skip
+          return null;
         }
       }
     }
@@ -135,7 +130,6 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
         .map((c) => '${c.name} (${c.phone})')
         .join(', ');
 
-    // 0. Ask for the SMS permission first (needed for direct sending)
     debugPrint(
       '[SMS] ▶ Send pressed (contacts: ${state.contacts.length}, gps: ${state.includeGps})',
     );
@@ -163,7 +157,6 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
       return;
     }
 
-    // 1. Get GPS Location (if enabled)
     Position? position;
     if (state.includeGps) {
       position = await _getLocation();
@@ -172,7 +165,6 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
       );
     }
 
-    // 2. Build the SMS Body
     String locationLink = 'GPS Unavailable';
     if (position != null) {
       locationLink =
@@ -186,7 +178,6 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
 
     final finalMessage = '$baseMessage$notePart$locationPart$timePart';
 
-    // 3. Get Recipients
     final recipients = state.contacts.map((c) => c.phone).toList();
     debugPrint('[SMS] recipients: $recipients');
     debugPrint('[SMS] message (${finalMessage.length} chars):\n$finalMessage');
@@ -212,7 +203,6 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
       return;
     }
 
-    // 4. Send SMS
     try {
       debugPrint('[SMS] sending to ${recipients.length} contact(s)...');
       final result = await sendSMS(
@@ -258,7 +248,6 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
     }
   }
 
-  // 12-hour time with AM/PM, e.g. "11:03 AM"
   String _timeLabel() {
     final t = DateTime.now();
     final hour = t.hour > 12 ? t.hour - 12 : (t.hour == 0 ? 12 : t.hour);
@@ -267,8 +256,6 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
     return '$hour:$minute $period';
   }
 
-  // One-tap share: builds the same alert (with GPS link) and opens the
-  // share sheet right away, without trying SMS first.
   Future<void> _shareAlertNow(AppState state) async {
     final note = _noteController.text.trim();
     setState(() {
@@ -295,8 +282,6 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
     await _shareViaApp(message);
   }
 
-  // Backup when the SMS fails: share the same alert through any app
-  // (Messenger, WhatsApp, Viber, Telegram...). Needs mobile data or Wi-Fi.
   Future<void> _shareViaApp(String message) async {
     try {
       await SharePlus.instance.share(ShareParams(text: message));
@@ -529,7 +514,6 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
         bottom: false,
         child: Column(
           children: [
-            // ── Red top banner ──
             Container(
               width: double.infinity,
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
@@ -596,8 +580,6 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                 ],
               ),
             ),
-
-            // ── Content (Dark Mode Supported) ──
             Expanded(
               child: Container(
                 decoration: BoxDecoration(
@@ -609,7 +591,6 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                 child: ListView(
                   padding: const EdgeInsets.all(20),
                   children: [
-                    // ── No contacts yet: tap to add ──
                     if (state.contacts.isEmpty) ...[
                       InkWell(
                         borderRadius: BorderRadius.circular(14),
@@ -656,8 +637,9 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                       const SizedBox(height: 10),
                     ],
 
-                    // ── Big alert card ──
+                    // ── Big alert card ── 🆕 Tour target
                     Material(
+                      key: TourKeys.emergencySendCard,
                       color: isDark ? AppColors.navyLight : AppColors.navy,
                       borderRadius: BorderRadius.circular(16),
                       child: InkWell(
@@ -726,7 +708,6 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                     ),
                     const SizedBox(height: 10),
 
-                    // ── Share the alert through any app (needs data) ──
                     OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
                         foregroundColor: AppColors.red,
@@ -751,7 +732,6 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                     ),
                     const SizedBox(height: 12),
 
-                    // ── Optional note ──
                     const Text(
                       'NOTE (OPTIONAL)',
                       style: TextStyle(
@@ -809,7 +789,6 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                     ),
                     const SizedBox(height: 12),
 
-                    // ── GPS status ──
                     Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
@@ -883,7 +862,6 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                     ),
                     const SizedBox(height: 16),
 
-                    // ── Contacts ──
                     Row(
                       children: state.contacts.map((c) {
                         final initial = c.name.isNotEmpty
@@ -966,7 +944,6 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                     ),
                     const SizedBox(height: 12),
 
-                    // ── Alert history button ──
                     InkWell(
                       borderRadius: BorderRadius.circular(14),
                       onTap: () => Navigator.push(
