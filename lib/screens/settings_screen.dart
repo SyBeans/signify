@@ -13,129 +13,135 @@ class SettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
+    // 🆕 SingleChildScrollView + Column instead of ListView so every tour
+    //    target stays in the widget tree — Scrollable.ensureVisible can
+    //    reach tiles below the fold.
     return SafeArea(
-      child: ListView(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-        children: [
-          Text(
-            'Settings',
-            style: AppText.header.copyWith(
-              color: Theme.of(context).textTheme.bodyLarge?.color,
-            ),
-          ),
-          const SizedBox(height: 24),
-          _section('LANGUAGE'),
-          _Segmented(
-            key: TourKeys.settingsDisplayLanguage,
-            options: const ['ENG', 'BOTH', 'FIL'],
-            current: s.displayLanguage == 'eng'
-                ? 'ENG'
-                : s.displayLanguage == 'fil'
-                ? 'FIL'
-                : 'BOTH',
-            onChanged: (v) {
-              s.setDisplayLanguage(
-                v == 'ENG'
-                    ? 'eng'
-                    : v == 'FIL'
-                    ? 'fil'
-                    : 'both',
-              );
-            },
-            title: 'Display language',
-            subtitle: 'Text shown on screen',
-          ),
-          const SizedBox(height: 10),
-          _Segmented(
-            key: TourKeys.settingsSpeechLanguage,
-            options: const ['ENG', 'FIL'],
-            current: s.speechLanguage == 'fil' ? 'FIL' : 'ENG',
-            onChanged: (v) => s.setSpeechLanguage(v == 'FIL' ? 'fil' : 'eng'),
-            title: 'Speech language',
-            subtitle: 'Voice used for output',
-          ),
-          const SizedBox(height: 24),
-          _section('EMERGENCY'),
-          _NavTile(
-            key: TourKeys.settingsEmergencySetup,
-            title: 'Emergency Setup',
-            subtitle: 'Name, contacts, and GPS for alerts',
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const EmergencySetupScreen()),
-            ),
-          ),
-          const SizedBox(height: 24),
-          _section('TRANSLATION'),
-          _SwitchTile(
-            key: TourKeys.settingsShowEmotion,
-            title: 'Show emotion',
-            subtitle: 'Display 😊 emotion icons',
-            value: s.showEmotion,
-            onChanged: s.setShowEmotion,
-          ),
-          const SizedBox(height: 10),
-          _SwitchTile(
-            key: TourKeys.settingsAutoSpeak,
-            title: 'Auto-speak',
-            subtitle: 'Speak translations automatically',
-            value: s.autoSpeak,
-            onChanged: s.setAutoSpeak,
-          ),
-          const SizedBox(height: 10),
-          _Segmented(
-            key: TourKeys.settingsSpeechSpeed,
-            options: const ['SLOW', 'NORMAL', 'FAST'],
-            current: s.speechSpeed.toUpperCase(),
-            onChanged: (v) => s.setSpeechSpeed(v.toLowerCase()),
-            title: 'Speech speed',
-          ),
-          const SizedBox(height: 24),
-          _section('APPEARANCE'),
-          _SwitchTile(
-            key: TourKeys.settingsDarkMode,
-            title: 'Dark mode',
-            value: s.darkMode,
-            onChanged: s.setDarkMode,
-          ),
-          const SizedBox(height: 10),
-          _Segmented(
-            key: TourKeys.settingsTextSize,
-            options: const ['S', 'M', 'L'],
-            current: s.textSize,
-            onChanged: s.setTextSize,
-            title: 'Text size',
-          ),
-          const SizedBox(height: 24),
-          _section('DATA'),
-          _NavTile(
-            key: TourKeys.settingsClearHistory,
-            title: 'Clear history',
-            onTap: () => _showClearHistoryDialog(context, s),
-          ),
-          const SizedBox(height: 10),
-          _NavTile(
-            key: TourKeys.settingsReplayTutorial,
-            title: 'Replay tutorial',
-            subtitle: 'How to use Signify',
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => const OnboardingScreen(replay: true),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Settings',
+              style: AppText.header.copyWith(
+                color: Theme.of(context).textTheme.bodyLarge?.color,
               ),
             ),
-          ),
-          const SizedBox(height: 10),
-          _NavTile(
-            key: TourKeys.settingsAbout,
-            title: 'About Signify',
-            subtitle: 'Version, models, and team',
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const AboutScreen()),
+            const SizedBox(height: 24),
+            _section('LANGUAGE'),
+            _Segmented(
+              key: TourKeys.settingsDisplayLanguage,
+              options: const ['ENG', 'BOTH', 'FIL'],
+              current: s.displayLanguage == 'eng'
+                  ? 'ENG'
+                  : s.displayLanguage == 'fil'
+                  ? 'FIL'
+                  : 'BOTH',
+              onChanged: (v) {
+                s.setDisplayLanguage(
+                  v == 'ENG'
+                      ? 'eng'
+                      : v == 'FIL'
+                      ? 'fil'
+                      : 'both',
+                );
+              },
+              title: 'Display language',
+              subtitle: 'Text shown on screen',
             ),
-          ),
-        ],
+            const SizedBox(height: 10),
+            _Segmented(
+              key: TourKeys.settingsSpeechLanguage,
+              options: const ['ENG', 'FIL'],
+              current: s.speechLanguage == 'fil' ? 'FIL' : 'ENG',
+              onChanged: (v) => s.setSpeechLanguage(v == 'FIL' ? 'fil' : 'eng'),
+              title: 'Speech language',
+              subtitle: 'Voice used for output',
+            ),
+            const SizedBox(height: 24),
+            _section('EMERGENCY'),
+            _NavTile(
+              key: TourKeys.settingsEmergencySetup,
+              title: 'Emergency Setup',
+              subtitle: 'Name, contacts, and GPS for alerts',
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const EmergencySetupScreen()),
+              ),
+            ),
+            const SizedBox(height: 24),
+            _section('TRANSLATION'),
+            _SwitchTile(
+              key: TourKeys.settingsShowEmotion,
+              title: 'Show emotion',
+              subtitle: 'Display 😊 emotion icons',
+              value: s.showEmotion,
+              onChanged: s.setShowEmotion,
+            ),
+            const SizedBox(height: 10),
+            _SwitchTile(
+              key: TourKeys.settingsAutoSpeak,
+              title: 'Auto-speak',
+              subtitle: 'Speak translations automatically',
+              value: s.autoSpeak,
+              onChanged: s.setAutoSpeak,
+            ),
+            const SizedBox(height: 10),
+            _Segmented(
+              key: TourKeys.settingsSpeechSpeed,
+              options: const ['SLOW', 'NORMAL', 'FAST'],
+              current: s.speechSpeed.toUpperCase(),
+              onChanged: (v) => s.setSpeechSpeed(v.toLowerCase()),
+              title: 'Speech speed',
+            ),
+            const SizedBox(height: 24),
+            _section('APPEARANCE'),
+            _SwitchTile(
+              key: TourKeys.settingsDarkMode,
+              title: 'Dark mode',
+              value: s.darkMode,
+              onChanged: s.setDarkMode,
+            ),
+            const SizedBox(height: 10),
+            _Segmented(
+              key: TourKeys.settingsTextSize,
+              options: const ['S', 'M', 'L'],
+              current: s.textSize,
+              onChanged: s.setTextSize,
+              title: 'Text size',
+            ),
+            const SizedBox(height: 24),
+            _section('DATA'),
+            _NavTile(
+              key: TourKeys.settingsClearHistory,
+              title: 'Clear history',
+              onTap: () => _showClearHistoryDialog(context, s),
+            ),
+            const SizedBox(height: 10),
+            _NavTile(
+              key: TourKeys.settingsReplayTutorial,
+              title: 'Replay tutorial',
+              subtitle: 'How to use Signify',
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const OnboardingScreen(replay: true),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            _NavTile(
+              key: TourKeys.settingsAbout,
+              title: 'About Signify',
+              subtitle: 'Version, models, and team',
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const AboutScreen()),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -183,7 +189,6 @@ class _SwitchTile extends StatelessWidget {
   final String? subtitle;
   final bool value;
   final ValueChanged<bool> onChanged;
-  // 🆕 super.key so tiles can be tour targets
   const _SwitchTile({
     super.key,
     required this.title,
@@ -239,7 +244,6 @@ class _Segmented extends StatelessWidget {
   final ValueChanged<String> onChanged;
   final String title;
   final String? subtitle;
-  // 🆕 super.key so segments can be tour targets
   const _Segmented({
     super.key,
     required this.options,

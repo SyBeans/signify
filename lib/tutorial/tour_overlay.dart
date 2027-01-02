@@ -27,7 +27,8 @@ class _TourOverlay extends StatefulWidget {
 
 class _TourOverlayState extends State<_TourOverlay>
     with SingleTickerProviderStateMixin {
-  static const _cyan = Color(0xFF06B6D4);
+  // 🆕 Highlight color = green (was cyan 0xFF06B6D4)
+  static const _highlight = AppColors.green;
 
   late AnimationController _pulseCtrl;
 
@@ -64,6 +65,7 @@ class _TourOverlayState extends State<_TourOverlay>
       );
     }
 
+    // 4 barriers around the hole
     final barriers = <Widget>[
       Positioned(
         left: 0,
@@ -95,6 +97,25 @@ class _TourOverlayState extends State<_TourOverlay>
       ),
     ];
 
+    // 🆕 For NON-interactive steps, block taps on the highlighted widget
+    // itself so the user can't trigger unintended actions (SMS dialog,
+    // GPS request, navigation, etc.) from a step that's meant to be
+    // "just reading". Interactive steps leave the hole open on purpose
+    // — the user must tap the real widget to advance.
+    if (!step.interactive) {
+      barriers.add(
+        Positioned.fromRect(
+          rect: hole,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () {}, // absorb taps — do nothing
+            child: Container(color: Colors.transparent),
+          ),
+        ),
+      );
+    }
+
+    // Pulse border — green, animated, doesn't absorb taps
     final pulseBorder = Positioned.fromRect(
       rect: hole,
       child: IgnorePointer(
@@ -106,12 +127,12 @@ class _TourOverlayState extends State<_TourOverlay>
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(
-                  color: _cyan.withOpacity(0.65 + 0.35 * t),
+                  color: _highlight.withOpacity(0.65 + 0.35 * t),
                   width: 3.0,
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: _cyan.withOpacity(0.35 * t),
+                    color: _highlight.withOpacity(0.35 * t),
                     blurRadius: 14 * t,
                     spreadRadius: 2 * t,
                   ),
@@ -193,16 +214,14 @@ class _TourOverlayState extends State<_TourOverlay>
     final titleColor = isDark ? Colors.white : AppColors.textDark;
     final bodyColor = isDark ? Colors.white70 : AppColors.textSoft;
 
-    // 🆕 Wrap in Material — gives the tooltip's Text widgets a proper
-    // DefaultTextStyle from the theme. Without it, Flutter shows a yellow
-    // double-underline in debug (no Material ancestor → fallback style).
+    // Wrap in Material — gives Text widgets a proper DefaultTextStyle.
     return Material(
       color: Colors.transparent,
       child: Container(
         decoration: BoxDecoration(
           color: cardBg,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: _cyan.withOpacity(0.55), width: 2),
+          border: Border.all(color: _highlight.withOpacity(0.55), width: 2),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withOpacity(0.35),
@@ -225,13 +244,13 @@ class _TourOverlayState extends State<_TourOverlay>
                       vertical: 3,
                     ),
                     decoration: BoxDecoration(
-                      color: _cyan.withOpacity(0.18),
+                      color: _highlight.withOpacity(0.18),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
                       '$stepNum / $total',
                       style: const TextStyle(
-                        color: _cyan,
+                        color: _highlight,
                         fontSize: 10,
                         fontWeight: FontWeight.bold,
                       ),
@@ -277,7 +296,7 @@ class _TourOverlayState extends State<_TourOverlay>
                     vertical: 8,
                   ),
                   decoration: BoxDecoration(
-                    color: _cyan.withOpacity(0.15),
+                    color: _highlight.withOpacity(0.15),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Row(
@@ -285,7 +304,7 @@ class _TourOverlayState extends State<_TourOverlay>
                       const Icon(
                         Icons.touch_app_rounded,
                         size: 16,
-                        color: _cyan,
+                        color: _highlight,
                       ),
                       const SizedBox(width: 6),
                       Expanded(
@@ -296,7 +315,7 @@ class _TourOverlayState extends State<_TourOverlay>
                               ? 'Tap the highlighted button'
                               : 'Tap the highlighted button · Pindutin ang naka-highlight na button',
                           style: const TextStyle(
-                            color: _cyan,
+                            color: _highlight,
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
                           ),
@@ -328,7 +347,7 @@ class _TourOverlayState extends State<_TourOverlay>
                     FilledButton(
                       onPressed: tc.next,
                       style: FilledButton.styleFrom(
-                        backgroundColor: _cyan,
+                        backgroundColor: _highlight,
                         foregroundColor: Colors.black,
                         padding: const EdgeInsets.symmetric(
                           horizontal: 22,

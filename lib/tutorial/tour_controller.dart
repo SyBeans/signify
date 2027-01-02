@@ -14,9 +14,6 @@ class TourController extends ChangeNotifier {
   void Function(int)? _goToTab;
   Timer? _pollTimer;
 
-  /// 🆕 Phrasebook speak button completer — set up when the
-  /// `phrasebook_speak` step is active. Completed by
-  /// `notifyPhrasebookSpeak()` when the user taps any ▶ button.
   Completer<void>? _phrasebookSpeakCompleter;
 
   bool get isActive => _isActive;
@@ -36,7 +33,6 @@ class TourController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// 🆕 Called from phrasebook `_speakPhrase` when a speak button is tapped.
   void notifyPhrasebookSpeak() {
     _phrasebookSpeakCompleter?.complete();
     _phrasebookSpeakCompleter = null;
@@ -100,14 +96,43 @@ class TourController extends ChangeNotifier {
     _isTransitioning = true;
     notifyListeners();
 
+    // Switch tab if needed
     if (step.targetTab != null && step.targetTab != _currentTab) {
       _goToTab?.call(step.targetTab!);
       await Future.delayed(const Duration(milliseconds: 300));
     }
 
+    // 🆕 Auto-scroll to bring the target into view — works for any
+    //    Scrollable ancestor (Settings, Phrasebook, History, etc.).
+    //    Tries up to 3× in case the target hasn't been laid out yet
+    //    (e.g. just after a tab switch).
+    await WidgetsBinding.instance.endOfFrame;
+
+    for (int scrollTry = 0; scrollTry < 3; scrollTry++) {
+      final ctx = step.targetKey.currentContext;
+      if (ctx != null) {
+        try {
+          await Scrollable.ensureVisible(
+            ctx,
+            duration: const Duration(milliseconds: 350),
+            alignment: 0.5, // center vertically in the viewport
+            curve: Curves.easeOut,
+          );
+          await Future.delayed(const Duration(milliseconds: 150));
+          break;
+        } catch (_) {
+          // Target is not inside a Scrollable — measure directly
+          break;
+        }
+      }
+      // Target not built yet — wait, then retry
+      await Future.delayed(const Duration(milliseconds: 200));
+    }
+
     await WidgetsBinding.instance.endOfFrame;
     await Future.delayed(const Duration(milliseconds: 80));
 
+    // Measure with retries
     Rect? rect;
     for (int attempt = 0; attempt < 10; attempt++) {
       final box =
@@ -146,7 +171,6 @@ class TourController extends ChangeNotifier {
 
     if (step.interactive) {
       if (step.waitForTab != null) {
-        // Wait until the user taps the target tab
         _pollTimer = Timer.periodic(const Duration(milliseconds: 100), (_) {
           if (_currentTab == step.waitForTab) {
             _pollTimer?.cancel();
@@ -155,7 +179,6 @@ class TourController extends ChangeNotifier {
           }
         });
       } else if (step.id == 'phrasebook_speak') {
-        // 🆕 Wait until the user taps any ▶ button on the phrasebook
         _phrasebookSpeakCompleter?.complete();
         _phrasebookSpeakCompleter = Completer<void>();
         _phrasebookSpeakCompleter!.future.then((_) => next());
