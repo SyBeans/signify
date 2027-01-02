@@ -1644,8 +1644,17 @@ class _TranslateScreenState extends State<TranslateScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.videocam_outlined, color: Colors.white24, size: 48),
-              SizedBox(height: 8),
+              // 🆕 Spinner instead of a static icon — makes the highlight
+              //    on the camera preview feel alive while the camera loads.
+              SizedBox(
+                width: 32,
+                height: 32,
+                child: CircularProgressIndicator(
+                  color: Colors.white24,
+                  strokeWidth: 2,
+                ),
+              ),
+              SizedBox(height: 12),
               Text(
                 'Starting camera…',
                 style: TextStyle(color: Colors.white38, fontSize: 12),

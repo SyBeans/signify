@@ -27,7 +27,6 @@ class _TourOverlay extends StatefulWidget {
 
 class _TourOverlayState extends State<_TourOverlay>
     with SingleTickerProviderStateMixin {
-  // 🆕 Highlight color = green (was cyan 0xFF06B6D4)
   static const _highlight = AppColors.green;
 
   late AnimationController _pulseCtrl;
@@ -59,9 +58,83 @@ class _TourOverlayState extends State<_TourOverlay>
 
     if (step == null) return const SizedBox.shrink();
 
-    if (hole == null || hole.isEmpty) {
+    // 🆕 During transition (tab switch / scroll / measure) — show a proper
+    //    loading state (spinner + text + Skip) instead of a dim blank screen.
+    //    Fixes the "frozen" look while Translate screen is opening.
+    if (hole == null || hole.isEmpty || tc.isTransitioning) {
       return Positioned.fill(
-        child: IgnorePointer(child: Container(color: Colors.black54)),
+        child: Stack(
+          children: [
+            // Full-screen barrier — blocks taps to the underlying UI
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () {},
+              child: Container(color: Colors.black54),
+            ),
+            // Loading spinner + text (visual only — no interaction)
+            IgnorePointer(
+              child: Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const SizedBox(
+                      width: 40,
+                      height: 40,
+                      child: CircularProgressIndicator(
+                        color: _highlight,
+                        strokeWidth: 3,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      lang == 'fil'
+                          ? 'Naglo-load…'
+                          : lang == 'eng'
+                          ? 'Loading…'
+                          : 'Loading… · Naglo-load…',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            // Skip tour — so the user isn't stuck if a target ever hangs
+            Positioned(
+              top: 0,
+              right: 0,
+              child: SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: TextButton(
+                    onPressed: tc.skip,
+                    style: TextButton.styleFrom(
+                      backgroundColor: Colors.black54,
+                      foregroundColor: Colors.white70,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 8,
+                      ),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: const Text(
+                      'Skip tour',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       );
     }
 
@@ -97,18 +170,14 @@ class _TourOverlayState extends State<_TourOverlay>
       ),
     ];
 
-    // 🆕 For NON-interactive steps, block taps on the highlighted widget
-    // itself so the user can't trigger unintended actions (SMS dialog,
-    // GPS request, navigation, etc.) from a step that's meant to be
-    // "just reading". Interactive steps leave the hole open on purpose
-    // — the user must tap the real widget to advance.
+    // Non-interactive → block taps through the hole (can't accidentally tap)
     if (!step.interactive) {
       barriers.add(
         Positioned.fromRect(
           rect: hole,
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTap: () {}, // absorb taps — do nothing
+            onTap: () {},
             child: Container(color: Colors.transparent),
           ),
         ),
@@ -214,7 +283,6 @@ class _TourOverlayState extends State<_TourOverlay>
     final titleColor = isDark ? Colors.white : AppColors.textDark;
     final bodyColor = isDark ? Colors.white70 : AppColors.textSoft;
 
-    // Wrap in Material — gives Text widgets a proper DefaultTextStyle.
     return Material(
       color: Colors.transparent,
       child: Container(
