@@ -1,7 +1,6 @@
 import 'package:flutter/widgets.dart';
 
 /// GlobalKeys for every tour target. One shared instance per app run.
-/// Add to widgets via `key: TourKeys.xxx`.
 class TourKeys {
   // Home
   static final homeHero = GlobalKey();
@@ -35,8 +34,14 @@ class TourKeys {
   static final emergencyGpsStatus = GlobalKey();
   static final emergencyContacts = GlobalKey();
 
-  // Emergency Setup (for future full tour)
+  // Emergency Setup
   static final setupName = GlobalKey();
   static final setupAddContact = GlobalKey();
   static final setupGpsToggles = GlobalKey();
+
+  // Settings
+  static final settingsEmergencySetup = GlobalKey();
+
+  // Phrasebook — first speak button on the list
+  static final phrasebookSpeakButton = GlobalKey();
 }

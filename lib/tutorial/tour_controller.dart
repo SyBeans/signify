@@ -14,6 +14,11 @@ class TourController extends ChangeNotifier {
   void Function(int)? _goToTab;
   Timer? _pollTimer;
 
+  /// 🆕 Phrasebook speak button completer — set up when the
+  /// `phrasebook_speak` step is active. Completed by
+  /// `notifyPhrasebookSpeak()` when the user taps any ▶ button.
+  Completer<void>? _phrasebookSpeakCompleter;
+
   bool get isActive => _isActive;
   int get stepIndex => _stepIndex;
   int get totalSteps => _steps.length;
@@ -31,7 +36,12 @@ class TourController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Start a tour. Retries briefly if MainShell hasn't registered `_goToTab` yet.
+  /// 🆕 Called from phrasebook `_speakPhrase` when a speak button is tapped.
+  void notifyPhrasebookSpeak() {
+    _phrasebookSpeakCompleter?.complete();
+    _phrasebookSpeakCompleter = null;
+  }
+
   void start(List<TourStep> steps) {
     if (steps.isEmpty) return;
     if (_goToTab == null) {
@@ -55,6 +65,8 @@ class TourController extends ChangeNotifier {
   void skip() {
     _pollTimer?.cancel();
     _pollTimer = null;
+    _phrasebookSpeakCompleter?.complete();
+    _phrasebookSpeakCompleter = null;
     _isActive = false;
     _stepIndex = -1;
     _holeRect = null;
@@ -88,17 +100,14 @@ class TourController extends ChangeNotifier {
     _isTransitioning = true;
     notifyListeners();
 
-    // Switch tab if needed
     if (step.targetTab != null && step.targetTab != _currentTab) {
       _goToTab?.call(step.targetTab!);
       await Future.delayed(const Duration(milliseconds: 300));
     }
 
-    // Wait a frame for layout
     await WidgetsBinding.instance.endOfFrame;
     await Future.delayed(const Duration(milliseconds: 80));
 
-    // Measure with retries
     Rect? rect;
     for (int attempt = 0; attempt < 10; attempt++) {
       final box =
@@ -132,22 +141,33 @@ class TourController extends ChangeNotifier {
     _isTransitioning = false;
     notifyListeners();
 
-    // Poll for tab change on interactive steps
     _pollTimer?.cancel();
-    if (step.interactive && step.waitForTab != null) {
-      _pollTimer = Timer.periodic(const Duration(milliseconds: 100), (_) {
-        if (_currentTab == step.waitForTab) {
-          _pollTimer?.cancel();
-          _pollTimer = null;
-          next();
-        }
-      });
+    _pollTimer = null;
+
+    if (step.interactive) {
+      if (step.waitForTab != null) {
+        // Wait until the user taps the target tab
+        _pollTimer = Timer.periodic(const Duration(milliseconds: 100), (_) {
+          if (_currentTab == step.waitForTab) {
+            _pollTimer?.cancel();
+            _pollTimer = null;
+            next();
+          }
+        });
+      } else if (step.id == 'phrasebook_speak') {
+        // 🆕 Wait until the user taps any ▶ button on the phrasebook
+        _phrasebookSpeakCompleter?.complete();
+        _phrasebookSpeakCompleter = Completer<void>();
+        _phrasebookSpeakCompleter!.future.then((_) => next());
+      }
     }
   }
 
   @override
   void dispose() {
     _pollTimer?.cancel();
+    _phrasebookSpeakCompleter?.complete();
+    _phrasebookSpeakCompleter = null;
     super.dispose();
   }
 }

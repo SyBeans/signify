@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/app_state.dart';
 import '../theme.dart';
+import '../tutorial/tour_keys.dart';
 import 'emergency_setup_screen.dart';
-import 'about_screen.dart'; // 🆕
+import 'about_screen.dart';
 import 'onboarding_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -54,6 +55,8 @@ class SettingsScreen extends StatelessWidget {
           const SizedBox(height: 24),
           _section('EMERGENCY'),
           _NavTile(
+            // 🆕 Tour target — Emergency Setup tile
+            key: TourKeys.settingsEmergencySetup,
             title: 'Emergency Setup',
             subtitle: 'Name, contacts, and GPS for alerts',
             onTap: () => Navigator.push(
@@ -115,7 +118,6 @@ class SettingsScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 10),
-          // 🆕 Navigate to About screen
           _NavTile(
             title: 'About Signify',
             subtitle: 'Version, models, and team',
@@ -315,7 +317,13 @@ class _NavTile extends StatelessWidget {
   final String title;
   final String? subtitle;
   final VoidCallback onTap;
-  const _NavTile({required this.title, this.subtitle, required this.onTap});
+  // 🆕 super.key so tiles can be tour targets
+  const _NavTile({
+    super.key,
+    required this.title,
+    this.subtitle,
+    required this.onTap,
+  });
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;

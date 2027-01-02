@@ -58,14 +58,12 @@ class _TourOverlayState extends State<_TourOverlay>
 
     if (step == null) return const SizedBox.shrink();
 
-    // During transition: dim background only, no barrier (taps pass through)
     if (hole == null || hole.isEmpty) {
       return Positioned.fill(
         child: IgnorePointer(child: Container(color: Colors.black54)),
       );
     }
 
-    // 4 barriers around the hole
     final barriers = <Widget>[
       Positioned(
         left: 0,
@@ -97,7 +95,6 @@ class _TourOverlayState extends State<_TourOverlay>
       ),
     ];
 
-    // Pulse border (IgnorePointer — doesn't absorb taps)
     final pulseBorder = Positioned.fromRect(
       rect: hole,
       child: IgnorePointer(
@@ -126,7 +123,6 @@ class _TourOverlayState extends State<_TourOverlay>
       ),
     );
 
-    // Tooltip
     final tooltip = _buildTooltip(
       context,
       tc,
@@ -142,7 +138,7 @@ class _TourOverlayState extends State<_TourOverlay>
 
   Widget _barrier() => GestureDetector(
     behavior: HitTestBehavior.opaque,
-    onTap: () {}, // absorb taps outside hole
+    onTap: () {},
     child: Container(color: Colors.black54),
   );
 
@@ -159,7 +155,6 @@ class _TourOverlayState extends State<_TourOverlay>
     final bottomSpace = screen.height - hole.bottom;
 
     bool placeAbove = topSpace > bottomSpace;
-    // Need at least 250px of space where we place the tooltip
     if (!placeAbove && bottomSpace < 250) placeAbove = true;
     if (placeAbove && topSpace < 250) placeAbove = false;
 
@@ -167,7 +162,6 @@ class _TourOverlayState extends State<_TourOverlay>
     final tooltipWidth = (screen.width - margin * 2).clamp(220.0, 380.0);
     final left = (screen.width - tooltipWidth) / 2;
 
-    // Estimate ~260 tall, clamp into the screen
     final double top;
     if (placeAbove) {
       top = (hole.top - 20 - 260).clamp(20.0, screen.height - 260.0);
@@ -199,158 +193,164 @@ class _TourOverlayState extends State<_TourOverlay>
     final titleColor = isDark ? Colors.white : AppColors.textDark;
     final bodyColor = isDark ? Colors.white70 : AppColors.textSoft;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: cardBg,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: _cyan.withOpacity(0.55), width: 2),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.35),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // Header: progress + Skip
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 10, 6, 0),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: _cyan.withOpacity(0.18),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    '$stepNum / $total',
-                    style: const TextStyle(
-                      color: _cyan,
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-                const Spacer(),
-                TextButton(
-                  onPressed: tc.skip,
-                  style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    minimumSize: Size.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                  child: const Text(
-                    'Skip',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: AppColors.grey,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ],
+    // 🆕 Wrap in Material — gives the tooltip's Text widgets a proper
+    // DefaultTextStyle from the theme. Without it, Flutter shows a yellow
+    // double-underline in debug (no Material ancestor → fallback style).
+    return Material(
+      color: Colors.transparent,
+      child: Container(
+        decoration: BoxDecoration(
+          color: cardBg,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: _cyan.withOpacity(0.55), width: 2),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.35),
+              blurRadius: 20,
+              offset: const Offset(0, 8),
             ),
-          ),
-          // Title
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 4, 14, 6),
-            child: _titleText(lang, step, titleColor),
-          ),
-          // Body
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
-            child: _bodyText(lang, step, bodyColor),
-          ),
-          // Footer
-          if (isInteractive)
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: _cyan.withOpacity(0.15),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.touch_app_rounded, size: 16, color: _cyan),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        lang == 'fil'
-                            ? 'Pindutin ang naka-highlight na button'
-                            : lang == 'eng'
-                            ? 'Tap the highlighted button'
-                            : 'Tap the highlighted button · Pindutin ang naka-highlight na button',
-                        style: const TextStyle(
-                          color: _cyan,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            )
-          else
-            Padding(
-              padding: const EdgeInsets.fromLTRB(6, 0, 6, 6),
+              padding: const EdgeInsets.fromLTRB(14, 10, 6, 0),
               child: Row(
                 children: [
-                  if (tc.stepIndex > 0)
-                    TextButton(
-                      onPressed: tc.previous,
-                      child: Text(
-                        lang == 'fil' ? 'Bumalik' : 'Back',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: AppColors.grey,
-                        ),
-                      ),
-                    )
-                  else
-                    const SizedBox(width: 60),
-                  const Spacer(),
-                  FilledButton(
-                    onPressed: tc.next,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: _cyan,
-                      foregroundColor: Colors.black,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 22,
-                        vertical: 8,
-                      ),
-                      minimumSize: Size.zero,
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: _cyan.withOpacity(0.18),
+                      borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
-                      isLast
-                          ? (lang == 'fil' ? 'Tapusin' : 'Finish')
-                          : (lang == 'fil' ? 'Susunod' : 'Next'),
+                      '$stepNum / $total',
                       style: const TextStyle(
-                        fontWeight: FontWeight.w800,
+                        color: _cyan,
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                  const Spacer(),
+                  TextButton(
+                    onPressed: tc.skip,
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: const Text(
+                      'Skip',
+                      style: TextStyle(
                         fontSize: 12,
+                        color: AppColors.grey,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
                 ],
               ),
             ),
-        ],
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 4, 14, 6),
+              child: _titleText(lang, step, titleColor),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+              child: _bodyText(lang, step, bodyColor),
+            ),
+            if (isInteractive)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: _cyan.withOpacity(0.15),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.touch_app_rounded,
+                        size: 16,
+                        color: _cyan,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          lang == 'fil'
+                              ? 'Pindutin ang naka-highlight na button'
+                              : lang == 'eng'
+                              ? 'Tap the highlighted button'
+                              : 'Tap the highlighted button · Pindutin ang naka-highlight na button',
+                          style: const TextStyle(
+                            color: _cyan,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              )
+            else
+              Padding(
+                padding: const EdgeInsets.fromLTRB(6, 0, 6, 6),
+                child: Row(
+                  children: [
+                    if (tc.stepIndex > 0)
+                      TextButton(
+                        onPressed: tc.previous,
+                        child: Text(
+                          lang == 'fil' ? 'Bumalik' : 'Back',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppColors.grey,
+                          ),
+                        ),
+                      )
+                    else
+                      const SizedBox(width: 60),
+                    const Spacer(),
+                    FilledButton(
+                      onPressed: tc.next,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: _cyan,
+                        foregroundColor: Colors.black,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 22,
+                          vertical: 8,
+                        ),
+                        minimumSize: Size.zero,
+                      ),
+                      child: Text(
+                        isLast
+                            ? (lang == 'fil' ? 'Tapusin' : 'Finish')
+                            : (lang == 'fil' ? 'Susunod' : 'Next'),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

@@ -5,6 +5,8 @@ import '../data/phrasebook_data.dart';
 import '../providers/app_state.dart';
 import '../services/tts_service.dart';
 import '../theme.dart';
+import '../tutorial/tour_controller.dart';
+import '../tutorial/tour_keys.dart';
 
 class PhrasebookScreen extends StatefulWidget {
   const PhrasebookScreen({super.key});
@@ -35,6 +37,11 @@ class _PhrasebookScreenState extends State<PhrasebookScreen> {
   }
 
   Future<void> _speakPhrase(AppState state, Phrase p) async {
+    // 🆕 Notify tour controller (if a phrasebook_speak step is active)
+    try {
+      context.read<TourController>().notifyPhrasebookSpeak();
+    } catch (_) {}
+
     final text = state.speechLanguage == 'fil' ? p.filipino : p.english;
     setState(() => _speakingPhrase = p.english);
     final estimated = Duration(
@@ -47,8 +54,9 @@ class _PhrasebookScreenState extends State<PhrasebookScreen> {
     );
     _speakClearTimer?.cancel();
     _speakClearTimer = Timer(estimated, () {
-      if (mounted && _speakingPhrase == p.english)
+      if (mounted && _speakingPhrase == p.english) {
         setState(() => _speakingPhrase = null);
+      }
     });
   }
 
@@ -86,6 +94,14 @@ class _PhrasebookScreenState extends State<PhrasebookScreen> {
     final grouped = <String, List<Phrase>>{};
     for (final p in rest) {
       grouped.putIfAbsent(p.category, () => []).add(p);
+    }
+
+    // 🆕 Assign the tour key to the FIRST speak button rendered
+    bool tourKeyAssigned = false;
+    Key? takeSpeakKey() {
+      if (tourKeyAssigned) return null;
+      tourKeyAssigned = true;
+      return TourKeys.phrasebookSpeakButton;
     }
 
     return Scaffold(
@@ -188,6 +204,8 @@ class _PhrasebookScreenState extends State<PhrasebookScreen> {
                           onTap: () => _flashTap(p.english),
                           onFav: () => state.togglePhrasebookFav(p.english),
                           onSpeak: () => _speakPhrase(state, p),
+                          // 🆕 first item → tour key
+                          speakKey: takeSpeakKey(),
                         ),
                       ),
                     ),
@@ -215,6 +233,8 @@ class _PhrasebookScreenState extends State<PhrasebookScreen> {
                           onTap: () => _flashTap(p.english),
                           onFav: () => state.togglePhrasebookFav(p.english),
                           onSpeak: () => _speakPhrase(state, p),
+                          // 🆕 first item → tour key
+                          speakKey: takeSpeakKey(),
                         ),
                       ),
                     ),
@@ -238,7 +258,11 @@ class _PhraseItem extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback onFav;
   final VoidCallback onSpeak;
+  // 🆕 optional key for the tour target
+  final Key? speakKey;
+
   const _PhraseItem({
+    super.key,
     required this.phrase,
     required this.fav,
     required this.isFlashing,
@@ -246,7 +270,9 @@ class _PhraseItem extends StatelessWidget {
     required this.onTap,
     required this.onFav,
     required this.onSpeak,
+    this.speakKey,
   });
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -292,7 +318,11 @@ class _PhraseItem extends StatelessWidget {
                   ],
                 ),
               ),
-              _SpeakButton(isSpeaking: isSpeaking, onTap: onSpeak),
+              _SpeakButton(
+                key: speakKey,
+                isSpeaking: isSpeaking,
+                onTap: onSpeak,
+              ),
               const SizedBox(width: 8),
               GestureDetector(
                 onTap: onFav,
@@ -317,7 +347,11 @@ class _PhraseItem extends StatelessWidget {
 class _SpeakButton extends StatefulWidget {
   final bool isSpeaking;
   final VoidCallback onTap;
-  const _SpeakButton({required this.isSpeaking, required this.onTap});
+  const _SpeakButton({
+    super.key,
+    required this.isSpeaking,
+    required this.onTap,
+  });
   @override
   State<_SpeakButton> createState() => _SpeakButtonState();
 }

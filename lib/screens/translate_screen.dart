@@ -466,7 +466,7 @@ class _TranslateScreenState extends State<TranslateScreen> {
     }
     if (_handLandmarks.isEmpty) {
       if (_handDropTimer == null || !_handDropTimer!.isActive) {
-        setState(() => _handDropSecondsLeft = 3);
+        setState(() => _handDropSecondsLeft = 10);
         _handDropTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
           if (!mounted) {
             timer.cancel();
