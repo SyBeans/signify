@@ -59,6 +59,34 @@ class SettingsScreen extends StatelessWidget {
               title: 'Speech language',
               subtitle: 'Voice used for output',
             ),
+            // 🆕 Option B — informational hint when display ≠ speech.
+            // Purely a note — no behavior change, just tells the user
+            // the mismatch is intentional (not a bug).
+            if (s.displayLanguage != 'both' &&
+                s.speechLanguage != s.displayLanguage) ...[
+              const SizedBox(height: 6),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.info_outline,
+                      size: 14,
+                      color: AppColors.textSoft,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        s.displayLanguage == 'eng'
+                            ? 'Text in English · Voice in Filipino'
+                            : 'Text in Filipino · Voice in English',
+                        style: AppText.small,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             const SizedBox(height: 24),
             _section('EMERGENCY'),
             _NavTile(
